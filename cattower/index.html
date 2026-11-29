@@ -203,7 +203,7 @@ function hurt(e,d,src){
  const crit=Math.random()<.08*luckyCount();d*=crit?2:1;if(e.curse>0)d*=1.5;e.hp-=d;e.flash=.08;
  if(crit)addFx('text',e.x,e.y-e.r,'x2');
  if(e.hp<=0&&!e.dead){e.dead=true;S.kills++;if(e.curse>0&&e.hexBoom){addFx('pop',e.x,e.y,75);for(const o of S.enemies)if(!o.dead&&dist2(e.x,e.y,o.x,o.y)<(75+o.r)**2)hurt(o,e.hexBoom);}S.drops.push({x:e.x,y:e.y,v:e.xp,kind:'fish'});
-  if(Math.random()<.015)S.drops.push({x:e.x+10,y:e.y,kind:'nip'});else if(Math.random()<.008)S.drops.push({x:e.x-10,y:e.y,kind:'heart'});
+  if(Math.random()<.015)S.drops.push({x:e.x+10,y:e.y,kind:'nip'});else if(Math.random()<.008)S.drops.push({x:e.x-10,y:e.y,kind:'heart'});else if(e.mini||Math.random()<.006)S.drops.push({x:e.x,y:e.y+10,kind:'can'});
   if(e.boss){S.won=true;endRun();}}
 }
 function fireCat(i){
@@ -304,8 +304,8 @@ function update(dt){
  // drops
  const mag=110+60*luckyCount()+(fortune()?160:0);
  for(const dr of S.drops){const d2=dist2(dr.x,dr.y,p.x,p.y);
-  if(d2<mag*mag){const m=Math.sqrt(d2)||1;dr.x+=(p.x-dr.x)/m*360*dt;dr.y+=(p.y-dr.y)/m*360*dt;}
-  if(d2<28*28){dr.got=true;if(dr.kind==='heart'){S.p.hearts=Math.min(S.p.maxHearts,S.p.hearts+1);addFx('text',p.x,p.y-60,'+1 heart');beep(660,.15,'triangle');}else if(dr.kind==='nip'){S.nip=10;addFx('text',p.x,p.y-60,'Catnip! Steady...');beep(740,.2,'triangle');}else{S.xp+=dr.v*(fortune()?2:1);beep(1200,.03,'sine',.015);}}}
+  if(dr.pull||d2<mag*mag){const m=Math.sqrt(d2)||1;if(dr.pull){const sp=Math.min(m/dt,900+m);dr.x+=(p.x-dr.x)/m*sp*dt;dr.y+=(p.y-dr.y)/m*sp*dt;}else{dr.x+=(p.x-dr.x)/m*360*dt;dr.y+=(p.y-dr.y)/m*360*dt;}}
+  if(d2<28*28){dr.got=true;if(dr.kind==='can'){for(const o of S.drops)if(o.kind==='fish')o.pull=true;addFx('text',p.x,p.y-60,'Tuna time! All fish!');addFx('ring',p.x,p.y,260,'140,200,255');beep(520,.12,'triangle');beep(780,.18,'triangle');}else if(dr.kind==='heart'){S.p.hearts=Math.min(S.p.maxHearts,S.p.hearts+1);addFx('text',p.x,p.y-60,'+1 heart');beep(660,.15,'triangle');}else if(dr.kind==='nip'){S.nip=10;addFx('text',p.x,p.y-60,'Catnip! Steady...');beep(740,.2,'triangle');}else{S.xp+=dr.v*(fortune()?2:1);beep(1200,.03,'sine',.015);}}}
  S.drops=S.drops.filter(d=>!d.got);
  while(S.xp>=S.need){S.xp-=S.need;S.level++;S.need=4+S.level*3;S.pendingLevels++;}
  // fallen cats
@@ -328,7 +328,7 @@ function draw(){
  const g=IMG[YARD.tile];if(g&&g.complete){const T=256;for(let x=Math.floor((p.x-vw)/T)*T;x<p.x+vw;x+=T)for(let y=Math.floor((p.y-vh)/T)*T;y<p.y+vh;y+=T)ctx.drawImage(g,x,y,T+1,T+1);}
  const C=220;for(let cx=Math.floor((p.x-vw)/C);cx<(p.x+vw)/C;cx++)for(let cy=Math.floor((p.y-vh)/C);cy<(p.y+vh)/C;cy++){const r=hash(cx,cy);if(r<.45&&Math.abs(cx)+Math.abs(cy)>1)drawImg(YARD.props[Math.floor(hash(cy,cx)*YARD.props.length)],cx*C+r*C,cy*C+hash(cx+7,cy)*C,46,false,.9);}
  // drops
- for(const d of S.drops){if(d.kind==='heart')drawImg('heart',d.x,d.y,24);else if(d.kind==='nip'){ctx.fillStyle='#8be36a';ctx.beginPath();ctx.arc(d.x,d.y,9,0,7);ctx.fill();ctx.strokeStyle='#2c6b1d';ctx.stroke();}else drawImg('fish',d.x,d.y,d.v>5?30:18);}
+ for(const d of S.drops){if(d.kind==='heart')drawImg('heart',d.x,d.y,24);else if(d.kind==='can'){const by=d.y-3*Math.abs(Math.sin(S.t*4));ctx.fillStyle=`rgba(140,200,255,${.25+.15*Math.sin(S.t*6)})`;ctx.beginPath();ctx.arc(d.x,by,20,0,7);ctx.fill();ctx.fillStyle='#8d99a8';ctx.strokeStyle='#2a1d10';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(d.x,by+5,14,6,0,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#4a90d9';ctx.fillRect(d.x-14,by-3,28,8);ctx.strokeRect(d.x-14,by-3,28,8);ctx.fillStyle='#dfe6ee';ctx.beginPath();ctx.ellipse(d.x,by-3,14,6,0,0,7);ctx.fill();ctx.stroke();drawImg('fish',d.x,by-3,15);}else if(d.kind==='nip'){ctx.fillStyle='#8be36a';ctx.beginPath();ctx.arc(d.x,d.y,9,0,7);ctx.fill();ctx.strokeStyle='#2c6b1d';ctx.stroke();}else drawImg('fish',d.x,d.y,d.v>5?30:18);}
  // fallen cats
  for(const f of S.fallen){const left=Math.max(0,f.life-f.t);if(f.t<=f.life){ctx.strokeStyle=left<1.5?'#e8474b':'#ffc94a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(f.x,f.y,30,-Math.PI/2,-Math.PI/2+Math.PI*2*left/f.life);ctx.stroke();}
   drawImg(catImg(f.c),f.x,f.y+Math.sin(f.t*14)*2,46,f.t>f.life);}
