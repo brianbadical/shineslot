@@ -85,6 +85,7 @@ function rowHtml(c) {
   const bits = [];
   if (v.psa10 != null) bits.push((v.source || 'Source?') + (v.comps != null ? ', ' + v.comps + ' sold' : ''));
   const raw = c.raw != null ? c.raw : v.raw;
+  if (c.gradedPrice != null && !(c.v && c.v.by === 'file' && c.v.psa10 === c.gradedPrice)) bits.push('Your ' + c.grade + ' ' + L.money(c.gradedPrice));
   if (raw != null) bits.push('Raw ' + L.money(raw) + (v.psa10 ? ' (PSA 10 is ' + (v.psa10 / raw).toFixed(1) + '×)' : ''));
   let h = '<div class="row" data-id="' + c.id + '"><div class="top"><div class="info"><div class="nm">' + esc(c.name) + (c.jp ? '<span class="jp">JP</span>' : '') + '</div>' +
     '<div class="sub">' + esc([c.set, c.number ? '#' + c.number : '', c.variant].filter(Boolean).join(' · ')) + (c.qty > 1 ? ' · ×' + c.qty : '') + (c.grade && !/^(ungraded|raw|near mint|nm)$/i.test(c.grade) ? ' · ' + esc(c.grade) : '') + '</div>' +

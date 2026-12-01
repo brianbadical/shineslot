@@ -77,3 +77,16 @@ test('Japanese cards: search says Japanese, prompt says Japanese price only', ()
   assert.match(p, /never the English/);
   assert.match(L.links(pika)[0].href, /LH_Sold=1/);
 });
+
+test('Collectr slabs: a PSA 10 keeps its Collectr price, other grades are not raw prices, sealed without rarity', () => {
+  const cards = L.parseList(`Portfolio,Product Name,Set,Card Number,Rarity,Variance,Grade,Card Condition,Quantity,Market Price
+main,Blastoise (JP),Base Set (Japanese),009,Rare,,PSA 10,,1,4549.21
+main,Sabrina's Gengar (JP),Gym Challenge (Japanese),094,Rare,,PSA 9,,1,1493.15
+main,Shining Gyarados,Neo Revelation,65,Secret Rare,Unlimited Holofoil,Ungraded,Near Mint,1,1053.00
+main,Holiday Calendar 2023,Miscellaneous Cards & Products,,,,,,1,131.27`);
+  const [bl, ge, gy, cal] = cards;
+  assert.equal(bl.v.psa10, 4549.21); assert.equal(bl.raw, null); assert.equal(bl.jp, true); assert.equal(L.confidence(bl), 'ok');
+  assert.equal(ge.v, undefined); assert.equal(ge.raw, null); assert.equal(ge.gradedPrice, 1493.15);
+  assert.equal(gy.raw, 1053); assert.equal(gy.v, undefined);
+  assert.equal(cal.sealed, true);
+});
