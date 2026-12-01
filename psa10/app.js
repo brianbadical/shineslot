@@ -39,7 +39,11 @@ async function pinHash(pin) {
 }
 const pinSet = () => !!load(PIN_KEY, '');
 const locked = () => pinSet() && !pinOk;
-const claudeKey = () => load(KEY_KEY, '');
+// A friend opens …/psa10/#k=KEY (made by "Share with a friend" on Brian's phone). The part after # never reaches any server.
+const GUEST_KEY = 'psa10-guest-key';
+(function () { const m = location.hash.match(/[#&]k=([^&]+)/); if (m) { store(GUEST_KEY, decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); } })();
+const guest = () => !load(KEY_KEY, '') && !!load(GUEST_KEY, '');
+const claudeKey = () => load(KEY_KEY, '') || load(GUEST_KEY, '');
 const model = () => { const m = load(MODEL_KEY, 'claude-sonnet-5-5'); return MODELS[m] ? m : 'claude-sonnet-5-5'; };
 
 // ---------- screens ----------
@@ -68,12 +72,13 @@ function listHtml() {
   if (run.msg && !run.busy) h += '<div class="verdict ok">' + esc(run.msg) + '</div>';
   if (run.busy) {
     h += '<div class="quick"><b>Finding PSA 10 prices… ' + run.done + ' of ' + run.total + '</b><div class="bar"><i style="width:' + Math.round(run.done / Math.max(1, run.total) * 100) + '%"></i></div>' +
-      '<p class="hint">About a minute per 5 cards. Keep this screen open.' + (friendCode() ? '' : ' Cost so far ' + L.money(run.cost) + '.') + '</p>' +
+      '<p class="hint">About a minute per 5 cards. Keep this screen open.' + (friendCode() || guest() ? '' : ' Cost so far ' + L.money(run.cost) + '.') + '</p>' +
       '<button class="big stop" id="stop">' + (run.stop ? 'Stopping after this batch…' : 'Stop') + '</button></div>';
   } else if (todo) {
     const m = MODELS[model()];
     h += locked() ? pinForm('Type your PIN to find prices')
       : friendCode() ? '<button class="big" id="go">Find PSA 10 values for ' + todo + ' card' + (todo === 1 ? '' : 's') + '</button><p class="hint">Free for you: Brian covers the price checks. Or tap a card to look it up yourself.</p>'
+      : guest() ? '<button class="big" id="go">Find PSA 10 values for ' + todo + ' card' + (todo === 1 ? '' : 's') + '</button><p class="hint">Free for you: Brian covers the price checks. Or tap a card to look it up yourself.</p>'
       : claudeKey() ? '<button class="big" id="go">Find PSA 10 values for ' + todo + ' card' + (todo === 1 ? '' : 's') + '</button><p class="hint">Uses your Claude account, about ' + L.money(todo * m.perCard) + ' for these (' + m.label + '). Or tap a card to look it up yourself.</p>'
       : '<p class="hint">Add your Claude key below to price the whole list at once, or tap a card to look it up yourself.</p>';
   }
@@ -114,7 +119,7 @@ function pinForm(why) {
     '<button class="big unlock" type="button">Unlock</button></div>';
 }
 function keyHtml() {
-  if (friendCode()) return '';
+  if (friendCode() || guest()) return '';
   const has = !!claudeKey(), m = model();
   if (locked()) return '<details class="quick"><summary>Claude key saved, locked</summary>' + pinForm('Type your PIN to change the key') + '</details>';
   return '<details class="quick"' + (has ? '' : ' open') + '><summary>' + (has ? 'Claude key saved' : 'Set up auto pricing (Claude key)') + '</summary>' +
@@ -124,7 +129,9 @@ function keyHtml() {
     '<label for="ckey">Claude key</label><input id="ckey" type="password" autocomplete="off" placeholder="' + (has ? 'Saved. Paste a new one to change it' : 'sk-ant-…') + '">' +
     '<label for="cmodel">Checking</label><select id="cmodel">' + Object.keys(MODELS).map(k => '<option value="' + k + '"' + (k === m ? ' selected' : '') + '>' + MODELS[k].label + ', about ' + L.money(MODELS[k].perCard) + ' a card</option>').join('') + '</select>' +
     '<label for="cpin">' + (pinSet() ? 'New PIN (leave empty to keep it)' : 'PIN to lock auto pricing (4 to 8 numbers)') + '</label><input id="cpin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">' +
-    '<button class="big ghost" type="button" id="savekey">Save</button></details>';
+    '<button class="big ghost" type="button" id="savekey">Save</button>' +
+    (has ? '<button class="big ghost" type="button" id="share">Share with a friend (uses your key)</button><p class="hint">Makes a link with your key inside it. Anyone with that link can price cards on your account, so only send it to people you trust. ' +
+      'Set a monthly limit at platform.claude.com (Limits). To cut everyone off, delete that key there and make a new one.</p>' : '') + '</details>';
 }
 
 // ---------- loading a list ----------
@@ -194,7 +201,7 @@ async function priceAll(again) {
       }
       run.done = Math.min(todo.length, s + batch.length); save(); render();
     }
-    run.msg = (run.stop ? 'Stopped. ' : 'Done. ') + found + ' of ' + run.done + ' cards got a PSA 10 price.' + (friend ? '' : ' This cost about ' + L.money(run.cost) + '.');
+    run.msg = (run.stop ? 'Stopped. ' : 'Done. ') + found + ' of ' + run.done + ' cards got a PSA 10 price.' + (friend || guest() ? '' : ' This cost about ' + L.money(run.cost) + '.');
   } catch (e) {
     const s = e && e.status;
     run.err = e && e.friend ? e.message + ' Prices found so far are saved.'
@@ -230,6 +237,13 @@ document.addEventListener('click', async e => {
     save(); toast('Saved'); return render();
   }
   if (t.dataset.clear) { const c = list.cards.find(x => x.id === t.dataset.clear); delete c.v; save(); return render(); }
+  if (t.id === 'share') {
+    if (locked()) return;
+    const link = location.origin + location.pathname + '#k=' + encodeURIComponent(load(KEY_KEY, ''));
+    try { if (navigator.share) { await navigator.share({ title: 'PSA 10 Values', text: 'Load your Collectr list and tap Find PSA 10 values:', url: link }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(link); toast('Link copied. Paste it in a text to your friend'); } catch (err) { prompt('Copy this link', link); }
+    return;
+  }
   if (t.id === 'savekey') {
     const v = $('#ckey').value.trim(), pin = $('#cpin').value.trim();
     if (pin && !/^\d{4,8}$/.test(pin)) return toast('The PIN must be 4 to 8 numbers');
