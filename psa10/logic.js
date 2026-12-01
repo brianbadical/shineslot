@@ -28,6 +28,7 @@
     set: ['set', 'setname', 'expansion', 'seriesset'],
     number: ['cardnumber', 'number', 'no', 'num', 'cardno', 'collectornumber', 'cardnum'],
     qty: ['quantity', 'qty', 'count', 'copies', 'amount'],
+    rarity: ['rarity'],
     variant: ['variance', 'variant', 'printing', 'finish', 'edition', 'version'],
     category: ['category', 'game', 'language', 'lang', 'japanese'],
     grade: ['grade', 'condition', 'cardcondition', 'grading'],
@@ -73,8 +74,13 @@
         raw: money(get(r, 'raw', 9)), paid: money(get(r, 'paid', 9)),
       };
       if (!map && r.length === 1) { c.set = ''; c.number = ''; } // one free-text line per card
+      c.rarity = get(r, 'rarity', 9);
+      // A slab: Collectr's price is the price at that grade, not a raw price
+      const slab = String(c.grade).match(/\b(PSA|BGS|CGC|SGC|TAG|ACE)\s*(\d+(?:\.5)?)/i);
+      if (slab) { c.gradedPrice = c.raw; c.raw = null; }
       c.jp = map && map.category != null && key(rows[0][map.category]) === 'japanese' ? /^(y|yes|true|1)$/i.test(c.category) : isJapanese(c);
-      c.sealed = isSealed(c);
+      c.sealed = isSealed(c) || (!!map && map.rarity != null && !c.number && !c.rarity && !slab);
+      if (slab && /^psa$/i.test(slab[1]) && slab[2] === '10' && c.gradedPrice != null) c.v = { psa10: c.gradedPrice, source: 'Collectr (your PSA 10)', comps: null, url: '', sure: true, note: '', by: 'file' };
       const p = map ? money(get(r, 'psa10')) : null;
       if (p != null) {
         const comps = Number(get(r, 'comps'));
