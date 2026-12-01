@@ -19,6 +19,12 @@ const SITES = ['pricecharting.com', 'ebay.com', 'psacard.com', 'getcollectr.com'
 const SEARCH_USD = 0.01, BATCH = 5;
 const SYSTEM = 'You look up graded Pokémon and other trading card prices for a US card seller. Prices you report come from the pages you looked at, never from memory. Japanese and English cards are priced separately.';
 
+// Friends get a link like …/psa10/?friend=CODE: their prices go through Brian's relay, which holds his key.
+const FRIEND_KEY = 'psa10-friend';
+const RELAY = 'https://ndjuxkuwgxvgrkxgblni.supabase.co/functions/v1/psa10-price';
+const RELAY_PUBLIC_KEY = 'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj'; // public key, safe in a web page
+(function () { const f = new URLSearchParams(location.search).get('friend'); if (f) { store(FRIEND_KEY, f.trim()); history.replaceState(null, '', location.pathname); } })();
+const friendCode = () => claudeKey() ? '' : load(FRIEND_KEY, '');
 let list = load(LIST_KEY, null); // {made, cards:[...]}
 let sortBy = load(SORT_KEY, 'value');
 let open = null; // id of the card shown open
@@ -62,11 +68,12 @@ function listHtml() {
   if (run.msg && !run.busy) h += '<div class="verdict ok">' + esc(run.msg) + '</div>';
   if (run.busy) {
     h += '<div class="quick"><b>Finding PSA 10 prices… ' + run.done + ' of ' + run.total + '</b><div class="bar"><i style="width:' + Math.round(run.done / Math.max(1, run.total) * 100) + '%"></i></div>' +
-      '<p class="hint">About a minute per 5 cards. Keep this screen open. Cost so far ' + L.money(run.cost) + '.</p>' +
+      '<p class="hint">About a minute per 5 cards. Keep this screen open.' + (friendCode() ? '' : ' Cost so far ' + L.money(run.cost) + '.') + '</p>' +
       '<button class="big stop" id="stop">' + (run.stop ? 'Stopping after this batch…' : 'Stop') + '</button></div>';
   } else if (todo) {
     const m = MODELS[model()];
     h += locked() ? pinForm('Type your PIN to find prices')
+      : friendCode() ? '<button class="big" id="go">Find PSA 10 values for ' + todo + ' card' + (todo === 1 ? '' : 's') + '</button><p class="hint">Free for you: Brian covers the price checks. Or tap a card to look it up yourself.</p>'
       : claudeKey() ? '<button class="big" id="go">Find PSA 10 values for ' + todo + ' card' + (todo === 1 ? '' : 's') + '</button><p class="hint">Uses your Claude account, about ' + L.money(todo * m.perCard) + ' for these (' + m.label + '). Or tap a card to look it up yourself.</p>'
       : '<p class="hint">Add your Claude key below to price the whole list at once, or tap a card to look it up yourself.</p>';
   }
@@ -107,6 +114,7 @@ function pinForm(why) {
     '<button class="big unlock" type="button">Unlock</button></div>';
 }
 function keyHtml() {
+  if (friendCode()) return '';
   const has = !!claudeKey(), m = model();
   if (locked()) return '<details class="quick"><summary>Claude key saved, locked</summary>' + pinForm('Type your PIN to change the key') + '</details>';
   return '<details class="quick"' + (has ? '' : ' open') + '><summary>' + (has ? 'Claude key saved' : 'Set up auto pricing (Claude key)') + '</summary>' +
@@ -132,18 +140,26 @@ function useText(text) {
 // ---------- auto pricing ----------
 async function priceAll(again) {
   if (locked() || run.busy) return;
-  const key = claudeKey(), md = model();
-  if (!key) { run.err = 'Add your Claude key first (bottom of the page).'; return render(); }
+  const key = claudeKey(), md = model(), friend = friendCode();
+  if (!key && !friend) { run.err = 'Add your Claude key first (bottom of the page).'; return render(); }
   if (!navigator.onLine) { run.err = 'No signal. Try again when you have signal.'; return render(); }
   const todo = list.cards.filter(c => !c.sealed && (again ? (!c.v || c.v.by === 'claude') : !c.v));
   Object.assign(run, { busy: true, stop: false, done: 0, total: todo.length, cost: 0, err: '', msg: '' }); render();
   let found = 0;
   try {
-    const { default: Anthropic } = await import(SDK_URL);
-    const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+    const client = friend ? null : new (await import(SDK_URL)).default({ apiKey: key, dangerouslyAllowBrowser: true });
     const p = MODELS[md];
-    for (let s = 0; s < todo.length && !run.stop; s += BATCH) {
-      const batch = todo.slice(s, s + BATCH);
+    const step = friend ? 3 : BATCH; // the relay has a time limit, so friends go 3 at a time
+    for (let s = 0; s < todo.length && !run.stop; s += step) {
+      const batch = todo.slice(s, s + step);
+      let text;
+      if (friend) {
+        const r = await fetch(RELAY, { method: 'POST', headers: { 'content-type': 'application/json', apikey: RELAY_PUBLIC_KEY },
+          body: JSON.stringify({ code: friend, cards: batch.map(c => ({ name: c.name, set: c.set, number: c.number, variant: c.variant, jp: c.jp })) }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { const e = new Error(d.error || 'The price checker is not set up yet.'); e.friend = true; throw e; }
+        text = d.text;
+      } else {
       let messages = [{ role: 'user', content: L.prompt(batch) }], msg;
       const use = { inTok: 0, outTok: 0, searches: 0 };
       for (let i = 0; i < 5; i++) {
@@ -166,7 +182,8 @@ async function priceAll(again) {
         messages = messages.concat([{ role: 'assistant', content: msg.content }]);
       }
       run.cost += use.inTok / 1e6 * p.inUsd + use.outTok / 1e6 * p.outUsd + use.searches * SEARCH_USD;
-      const text = msg.content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+      text = msg.content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+      }
       const got = L.parseReply(text) || [];
       const at = new Date().toISOString();
       for (const r of got) {
@@ -177,10 +194,11 @@ async function priceAll(again) {
       }
       run.done = Math.min(todo.length, s + batch.length); save(); render();
     }
-    run.msg = (run.stop ? 'Stopped. ' : 'Done. ') + found + ' of ' + run.done + ' cards got a PSA 10 price. This cost about ' + L.money(run.cost) + '.';
+    run.msg = (run.stop ? 'Stopped. ' : 'Done. ') + found + ' of ' + run.done + ' cards got a PSA 10 price.' + (friend ? '' : ' This cost about ' + L.money(run.cost) + '.');
   } catch (e) {
     const s = e && e.status;
-    run.err = s === 401 ? 'Claude didn\'t accept the key. Check it at the bottom of the page.'
+    run.err = e && e.friend ? e.message + ' Prices found so far are saved.'
+      : s === 401 ? 'Claude didn\'t accept the key. Check it at the bottom of the page.'
       : s === 400 && /credit/i.test(String(e.message)) ? 'Your Claude account is out of credit.'
       : s === 429 || s === 529 ? 'Claude is busy right now. Prices found so far are saved. Try again in a minute.'
       : !navigator.onLine ? 'Lost signal. Prices found so far are saved.'
