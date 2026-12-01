@@ -27,6 +27,8 @@ const RELAY_PUBLIC_KEY = 'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj'; // pu
 const friendCode = () => claudeKey() ? '' : load(FRIEND_KEY, '');
 let list = load(LIST_KEY, null); // {made, cards:[...]}
 let sortBy = load(SORT_KEY, 'value');
+let minVal = load('psa10-min', 0), topN = load('psa10-top', 0);
+const chosen = () => L.pick(list.cards, minVal, topN);
 let open = null; // id of the card shown open
 let pinOk = false;
 const run = { busy: false, stop: false, done: 0, total: 0, cost: 0, err: '', msg: '' };
@@ -63,8 +65,9 @@ function startHtml() {
 
 const TAG = { ok: 'Good match', check: 'Check this', none: 'No price yet', sealed: 'Sealed' };
 function listHtml() {
-  const t = L.totals(list.cards), cards = L.sortCards(list.cards, sortBy);
-  const todo = list.cards.filter(c => !c.sealed && !c.v).length;
+  const shown = chosen(), hidden = list.cards.length - shown.length;
+  const t = L.totals(shown), cards = L.sortCards(shown, sortBy);
+  const todo = shown.filter(c => !c.sealed && !c.v).length;
   let h = '<div class="totals"><div class="tot"><b>' + L.money(t.value) + '</b><span>PSA 10 total</span></div>' +
     '<div class="tot"><b>' + t.priced + '/' + t.lines + '</b><span>cards priced</span></div>' +
     '<div class="tot"><b>' + t.check + '</b><span>to check</span></div></div>';
@@ -84,6 +87,9 @@ function listHtml() {
   }
   h += '<div class="sortrow"><label for="sort">Show</label><select id="sort">' +
     [['value', 'Highest value first'], ['check', 'Cards to check first'], ['list', 'Same order as my list']].map(o => '<option value="' + o[0] + '"' + (o[0] === sortBy ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>';
+  h += '<div class="sortrow"><label for="minval">Only cards worth $</label><input id="minval" inputmode="decimal" placeholder="any" value="' + (minVal || '') + '" style="font-size:16px;padding:8px"><label>or more</label></div>' +
+    '<div class="sortrow"><label for="topn">How many</label><select id="topn">' + [[0, 'All cards'], [25, 'Top 25 by value'], [50, 'Top 50 by value'], [100, 'Top 100 by value'], [250, 'Top 250 by value']].map(o => '<option value="' + o[0] + '"' + (o[0] === topN ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
+    (hidden ? '<p class="hint">' + hidden + ' card' + (hidden === 1 ? '' : 's') + ' hidden and not priced. Value = the price in your list (Collectr price, or the slab\'s price at its grade).</p>' : '');
   h += cards.map(rowHtml).join('');
   h += '<button class="big ghost" id="csv">Save as a spreadsheet (CSV)</button>';
   if (list.cards.some(c => c.v && c.v.by === 'claude')) h += '<button class="big ghost" id="redo">Check every price again</button>';
@@ -150,7 +156,7 @@ async function priceAll(again) {
   const key = claudeKey(), md = model(), friend = friendCode();
   if (!key && !friend) { run.err = 'Add your Claude key first (bottom of the page).'; return render(); }
   if (!navigator.onLine) { run.err = 'No signal. Try again when you have signal.'; return render(); }
-  const todo = list.cards.filter(c => !c.sealed && (again ? (!c.v || c.v.by === 'claude') : !c.v));
+  const todo = chosen().filter(c => !c.sealed && (again ? (!c.v || c.v.by === 'claude') : !c.v));
   Object.assign(run, { busy: true, stop: false, done: 0, total: todo.length, cost: 0, err: '', msg: '' }); render();
   let found = 0;
   try {
@@ -228,7 +234,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'go') return priceAll(false);
   if (t.id === 'redo') return priceAll(true);
   if (t.id === 'stop') { run.stop = true; return render(); }
-  if (t.id === 'csv') return download('psa10-values-' + new Date().toISOString().slice(0, 10) + '.csv', L.toCsv(L.sortCards(list.cards, sortBy)));
+  if (t.id === 'csv') return download('psa10-values-' + new Date().toISOString().slice(0, 10) + '.csv', L.toCsv(L.sortCards(chosen(), sortBy)));
   if (t.id === 'new') { if (run.busy) return toast('Stop the pricing first'); if (!newArmed) { newArmed = true; render(); setTimeout(() => { newArmed = false; render(); }, 4000); return; } newArmed = false; list = null; run.msg = run.err = ''; save(); return render(); }
   if (t.dataset.mine) {
     const c = list.cards.find(x => x.id === t.dataset.mine), v = Number(String($('#mine-' + c.id).value).replace(/[^0-9.]/g, ''));
@@ -261,6 +267,8 @@ document.addEventListener('click', async e => {
   if (row && !t.closest('.more')) { open = open === row.dataset.id ? null : row.dataset.id; render(); }
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'topn') { topN = Number(e.target.value) || 0; store('psa10-top', topN); return render(); }
+  if (e.target.id === 'minval') { minVal = Number(String(e.target.value).replace(/[^0-9.]/g, '')) || 0; store('psa10-min', minVal); return render(); }
   if (e.target.id === 'sort') { sortBy = e.target.value; store(SORT_KEY, sortBy); render(); }
   if (e.target.id === 'file' && e.target.files[0]) { const r = new FileReader(); r.onload = () => useText(r.result); r.readAsText(e.target.files[0]); }
 });
