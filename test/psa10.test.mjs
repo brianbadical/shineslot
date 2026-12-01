@@ -98,3 +98,11 @@ test('value filter: keeps cards at or above the amount, and cards with no price'
   assert.equal(L.keep({}, 50), true);
   assert.equal(L.keep({ raw: 1 }, 0), true);
 });
+
+test('top N by value now, combined with the minimum, list order kept', () => {
+  const cards = [{ n: 'a', raw: 5 }, { n: 'b', raw: 90 }, { n: 'c' }, { n: 'd', gradedPrice: 300 }, { n: 'e', raw: 40 }];
+  assert.deepEqual(L.pick(cards, 0, 2).map(c => c.n), ['b', 'd']);
+  assert.deepEqual(L.pick(cards, 0, 0).map(c => c.n), ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(L.pick(cards, 50, 0).map(c => c.n), ['b', 'c', 'd']);
+  assert.deepEqual(L.pick(cards, 0, 4).map(c => c.n), ['a', 'b', 'd', 'e']);
+});

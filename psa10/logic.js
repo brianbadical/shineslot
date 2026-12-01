@@ -155,6 +155,17 @@
   // Keep cards worth min or more. Cards with no price in the list stay in, so nothing is lost by accident.
   function keep(c, min) { const v = nowValue(c); return !(min > 0) || v == null || v >= min; }
 
+  // The cards to work on: worth min or more, and only the top N by value now (top 0 = all). Keeps list order.
+  function pick(cards, min, top) {
+    let out = cards.filter(c => keep(c, min));
+    if (top > 0 && out.length > top) {
+      const ranked = out.map((c, i) => ({ c, i, v: nowValue(c) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v) || a.i - b.i);
+      const set = new Set(ranked.slice(0, top).map(x => x.c));
+      out = out.filter(c => set.has(c));
+    }
+    return out;
+  }
+
   // ---------- links for checking by hand ----------
   function searchText(c, withGrade) {
     return [c.name, c.set, String(c.number || '').split('/')[0], c.jp && !/japan/i.test(c.name + c.set) ? 'Japanese' : '', withGrade ? 'PSA 10' : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
@@ -206,6 +217,6 @@
 
   const fmt = v => v == null ? '—' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: v < 100 ? 2 : 0, maximumFractionDigits: v < 100 ? 2 : 0 });
 
-  const api = { nowValue, keep, splitRows, headerMap, parseList, isJapanese, isSealed, parseReply, safeUrl, confidence, totals, sortCards, links, searchText, toCsv, prompt, cardLine, money: fmt };
+  const api = { nowValue, keep, pick, splitRows, headerMap, parseList, isJapanese, isSealed, parseReply, safeUrl, confidence, totals, sortCards, links, searchText, toCsv, prompt, cardLine, money: fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.P10 = api;
 })(this);

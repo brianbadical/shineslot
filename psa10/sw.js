@@ -1,4 +1,4 @@
-const V='psa10-v5';
+const V='psa10-v6';
 const SHELL=['./','index.html','app.js','logic.js','manifest.json','icon.svg','icon-180.png','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('psa10-')&&k!==V).map(k=>caches.delete(k)))));self.clients.claim();});
