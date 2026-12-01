@@ -149,6 +149,12 @@
     return list.map(x => x.c);
   }
 
+  // ---------- value filter for long lists ----------
+  // What the card is worth now, from the list itself (raw price, or the slab's price at its grade).
+  function nowValue(c) { return c.raw != null ? c.raw : c.gradedPrice != null ? c.gradedPrice : null; }
+  // Keep cards worth min or more. Cards with no price in the list stay in, so nothing is lost by accident.
+  function keep(c, min) { const v = nowValue(c); return !(min > 0) || v == null || v >= min; }
+
   // ---------- links for checking by hand ----------
   function searchText(c, withGrade) {
     return [c.name, c.set, String(c.number || '').split('/')[0], c.jp && !/japan/i.test(c.name + c.set) ? 'Japanese' : '', withGrade ? 'PSA 10' : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
@@ -200,6 +206,6 @@
 
   const fmt = v => v == null ? '—' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: v < 100 ? 2 : 0, maximumFractionDigits: v < 100 ? 2 : 0 });
 
-  const api = { splitRows, headerMap, parseList, isJapanese, isSealed, parseReply, safeUrl, confidence, totals, sortCards, links, searchText, toCsv, prompt, cardLine, money: fmt };
+  const api = { nowValue, keep, splitRows, headerMap, parseList, isJapanese, isSealed, parseReply, safeUrl, confidence, totals, sortCards, links, searchText, toCsv, prompt, cardLine, money: fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.P10 = api;
 })(this);

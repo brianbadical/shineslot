@@ -90,3 +90,11 @@ main,Holiday Calendar 2023,Miscellaneous Cards & Products,,,,,,1,131.27`);
   assert.equal(gy.raw, 1053); assert.equal(gy.v, undefined);
   assert.equal(cal.sealed, true);
 });
+
+test('value filter: keeps cards at or above the amount, and cards with no price', () => {
+  assert.equal(L.keep({ raw: 30 }, 50), false);
+  assert.equal(L.keep({ raw: 50 }, 50), true);
+  assert.equal(L.keep({ raw: null, gradedPrice: 120 }, 50), true);
+  assert.equal(L.keep({}, 50), true);
+  assert.equal(L.keep({ raw: 1 }, 0), true);
+});
