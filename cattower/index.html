@@ -340,6 +340,7 @@ function addFx(kind,x,y,a,b,c){S.fx.push({kind,x,y,a,b,c,t:0,life:kind==='banner
 // ---------- update ----------
 let zoom=1;
 function update(dt){
+ if(!(dt>0))return;
  S.t+=dt;const p=S.p;
  // move
  const d=inputDir(),tx=d.x*p.speed,ty=d.y*p.speed,acc=950*dt;
@@ -540,7 +541,7 @@ function gpMenu(now){const gp=navigator.getGamepads?[...navigator.getGamepads()]
  }else if(GPS.foc){GPS.foc.classList.remove('gpf');GPS.foc=null;}
  GPS.prev=cur;}
 let last=performance.now();const SPEED=TEST?+(params.get('speed')||1):1;
-function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;
+function frame(now){let dt=(now-last)/1000;last=now;if(!(dt>0))dt=1/60;dt=Math.min(.05,Math.max(.002,dt));if(S&&!(S.theta===S.theta&&S.omega===S.omega)){S.theta=0;S.omega=0;}
  if(!S.paused&&!S.over){const steps=SPEED>1?SPEED:1;for(let i=0;i<steps&&!S.paused&&!S.over;i++)update(dt);}
  gpMenu(now);draw();requestAnimationFrame(frame);}
 reset();requestAnimationFrame(frame);
