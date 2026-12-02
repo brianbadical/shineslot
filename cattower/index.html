@@ -241,7 +241,7 @@ function cardPool(){
  if(S.tape<3)out.push({kind:'tape',title:'Tape',desc:'The tower sways 20% less.',img:'i_tape',tag:'PERK'});
  if(S.wide<3)out.push({kind:'wide',title:'Wider Box',desc:'The tower settles back up faster.',img:'i_wide',tag:'PERK'});
  out.push({kind:'wheels',title:'Fast Wheels',desc:'Move 12% faster.',img:'i_wheels',tag:'PERK'});
- out.push({kind:'heart',title:'Fish Snack',desc:'+1 max heart and heal 2.',img:'heart',tag:'PERK'});
+ if((S.snacks||0)<3)out.push({kind:'heart',title:'Fish Snack',desc:'+1 max heart and heal 1. ('+(3-(S.snacks||0))+' left this run)',img:'heart',tag:'PERK'});
  return out;
 }
 function pickCards(){const pool=cardPool();const pick=[];
@@ -257,7 +257,7 @@ function applyCard(c){if(c.kind!=='merge')sfx('pick');
  if(c.kind==='tape')S.tape++;
  if(c.kind==='wide')S.wide++;
  if(c.kind==='wheels')S.p.speed*=1.12;
- if(c.kind==='heart'){S.p.maxHearts++;S.p.hearts=Math.min(S.p.maxHearts,S.p.hearts+2);}
+ if(c.kind==='heart'){S.snacks=(S.snacks||0)+1;S.p.maxHearts++;S.p.hearts=Math.min(S.p.maxHearts,S.p.hearts+1);}
 }
 function showLevelUp(){
  S.paused=true;const box=$('cards');box.innerHTML='';
@@ -290,7 +290,7 @@ function fireCat(i){
   addFx('ring',S.p.x,S.p.y,R);c.cd=def.cd*cdm;if(c.tier>1&&c.path==='b'){S.theta*=.5;S.omega*=.4;}else push(.05*(Math.random()<.5?-1:1));beep(110,.12,'sine',.07);return;}
 
  if(c.type==='calico'){c.cd=.2;const big=c.tier>1&&c.path!=='b',n=big?4:2,R=(big?92:74),rr=big?20:14;
-  for(let k=0;k<n;k++){const a=S.t*2.6+i+k/n*Math.PI*2,ox=S.p.x+Math.cos(a)*R,oy=S.p.y+Math.sin(a)*R*.7;for(const e of S.enemies)if(!e.dead&&dist2(ox,oy,e.x,e.y)<(rr+e.r)**2)hurt(e,dmg);}
+  for(let k=0;k<n;k++){const a=S.t*2.6+i+k/n*Math.PI*2,ox=S.p.x+Math.cos(a)*R,oy=S.p.y+Math.sin(a)*R*.7;for(const e of S.enemies)if(!e.dead&&dist2(ox,oy,e.x,e.y)<(rr+e.r)**2){hurt(e,dmg);if(!e.boss){const ka=Math.atan2(e.y-oy,e.x-ox),kb=e.mini?3:7;e.x+=Math.cos(ka)*kb;e.y+=Math.sin(ka)*kb;}addFx('ring',ox,oy,rr+6,'190,225,255');}}
   if(c.tier>1&&c.path==='b'&&(c.t2=(c.t2||0)+1)>=30){c.t2=0;for(const e of S.enemies)if(dist2(S.p.x,S.p.y,e.x,e.y)<(170+e.r)**2)e.stun=e.boss?.6:2.2;addFx('sleep',S.p.x,S.p.y,170);beep(330,.3,'sine',.05);}return;}
  if(c.type==='persian'&&c.tier>1&&c.path==='b'){c.cd=.35;const R=105+pos.h*.15;for(const e of S.enemies)if(!e.dead&&dist2(S.p.x,S.p.y,e.x,e.y)<(R+e.r)**2)hurt(e,dmg*.75);c.auraR=R;return;}
  if(c.type==='sphynx'&&c.tier>1&&c.path==='b'){const vw=cv.width/zoom/2,vh=cv.height/zoom/2,on=S.enemies.filter(e=>!e.dead&&Math.abs(e.x-S.p.x)<vw&&Math.abs(e.y-S.p.y)<vh);if(!on.length){c.cd=.2;return;}
@@ -391,6 +391,7 @@ function update(dt){
  updateHUD();
 }
 // ---------- draw ----------
+const SIL={};function sil(n){if(SIL[n])return SIL[n];const im=IMG[n];if(!im||!im.complete||!im.width)return null;const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);return SIL[n]=c;}
 function drawImg(name,x,y,w,flip,alpha,sx=1,sy=1,rot=0,anchorBottom=false){const im=IMG[name];if(!im||!im.complete)return;const h=w*im.height/im.width;ctx.save();ctx.translate(x,y+(anchorBottom?h/2:0));if(rot)ctx.rotate(rot);if(flip)ctx.scale(-1,1);ctx.scale(sx,sy);if(alpha!=null)ctx.globalAlpha=alpha;ctx.drawImage(im,-w/2,anchorBottom?-h:-h/2,w,h);ctx.restore();}
 function hash(a,b){let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;}
 function draw(){
@@ -413,7 +414,7 @@ function draw(){
  // enemies
  const front=LMS.filter(l=>l.y>p.y&&Math.abs(l.x-p.x)<l.w/2+34&&l.y-l.h<p.y+12);
  const ens=S.enemies.concat(LMS.filter(l=>!front.includes(l))).sort((a,b)=>a.y-b.y);
- const drawLm=(l,al)=>{ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(l.x,l.y-4,l.w*.42,l.w*.13,0,0,7);ctx.fill();drawImg(l.lm,l.x,l.y-l.h/2,l.w,false,al);};
+ const drawLm=(l,al)=>{const s=sil(l.lm);if(s){ctx.save();ctx.globalAlpha=.2;ctx.transform(1,0,-.45,.32,l.x,l.y-l.h*.06);ctx.drawImage(s,-l.w/2,-l.h,l.w,l.h);ctx.restore();}drawImg(l.lm,l.x,l.y-l.h/2,l.w,false,al);};
  for(const e of ens){if(e.lm){drawLm(e,null);continue;}ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(e.x,e.y+e.r*.7,e.r,e.r*.35,0,0,7);ctx.fill();
   {const d=PESTS[e.type],ph=e.t*(d.wig?22:e.boss?5:9+e.sp/20),st=Math.sin(ph);let sx=1,sy=1,rot=0,oy=0;
    if(d.wig||e.type==='moth'||e.type==='crow'){sy=1+.12*Math.sin(ph*2);oy=-4-3*Math.sin(ph);}
