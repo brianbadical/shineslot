@@ -448,8 +448,8 @@ function draw(){
  const drawBox=front=>{const im=IMG.box;if(!im||!im.complete)return;const mv=Math.hypot(p.vx,p.vy)/p.speed,bb=Math.sin(S.t*16)*mv,w=70,hh=w*im.height/im.width;ctx.save();ctx.translate(p.x,p.y-4-Math.abs(bb)*2);ctx.rotate(.04*bb);ctx.scale(1+.03*bb,1-.03*bb);if(blink)ctx.globalAlpha=.5;
   if(front){const X=f=>-w/2+f*w,Y=f=>-hh/2+f*hh;ctx.beginPath();ctx.moveTo(X(-.1),Y(.17));ctx.lineTo(X(.16),Y(.17));ctx.lineTo(X(.40),Y(.35));ctx.lineTo(X(.92),Y(.18));ctx.lineTo(X(1.1),Y(.18));ctx.lineTo(X(1.1),Y(1.1));ctx.lineTo(X(-.1),Y(1.1));ctx.closePath();ctx.clip();}
   ctx.drawImage(im,-w/2,-hh/2,w,hh);ctx.restore();};
- ctx.save();ctx.translate(p.x,p.y-12);ctx.rotate(S.theta);
  drawBox(false);
+ ctx.save();ctx.translate(p.x,p.y-12);ctx.rotate(S.theta);
  let h=8;for(let i=0;i<S.tower.length;i++){const c=S.tower[i],ch=CATS[c.type].h;h+=ch/2;{const pop=Math.max(0,c.pop||0),br=Math.sin(S.t*3.2+i*1.3);drawImg(catImg(c),0,-h,(c.type==='chonk'||c.type==='mainecoon'?60:c.type==='kitten'?42:50),p.vx<-5,blink?.5:null,1+pop*1.2-.02*br,1+pop*1.4+.035*br,pop*(i%2?-1.5:1.5));}
   if(c.lvl>1){ctx.fillStyle='#ffc94a';ctx.font='bold 11px monospace';ctx.fillText('★'.repeat(c.lvl-1),18,-h-14);}h+=ch/2;}
  ctx.restore();
