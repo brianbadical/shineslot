@@ -260,10 +260,15 @@ function catPos(i){ // world position of cat i on the tower
  return{x:S.p.x+Math.sin(S.theta)*h,y:S.p.y-12-Math.cos(S.theta)*h,h};
 }
 function push(imp){const mult=(1+.18*weight())*Math.pow(.8,S.tape)*WOB*(S.nip>0?.25:1);S.omega+=imp*mult;}
+function solids(x,y,cb){
+ const L=760;for(let cx=Math.floor((x-220)/L);cx<=Math.floor((x+220)/L);cx++)for(let cy=Math.floor((y-220)/L);cy<=Math.floor((y+220)/L);cy++){if(hash(cx*3+1,cy*5+2)>=.78)continue;const im=IMG['L_'+YARD.id+'_'+Math.floor(hash(cy+3,cx+9)*6)];if(!im||!im.complete)continue;const lx=cx*L+L*.15+hash(cx+11,cy)*L*.7,ly=cy*L+L*.15+hash(cx,cy+23)*L*.7;if(lx*lx+ly*ly<230*230)continue;const rx=im.width*.66*.3,ry=rx*.4;cb(lx,ly-ry,rx,ry);}
+ const C=220;for(let cx=Math.floor((x-60)/C);cx<=Math.floor((x+60)/C);cx++)for(let cy=Math.floor((y-60)/C);cy<=Math.floor((y+60)/C);cy++){const r=hash(cx,cy);if(r<.45&&Math.abs(cx)+Math.abs(cy)>1)cb(cx*C+r*C,cy*C+hash(cx+7,cy)*C+10,13,8);}
+}
+function pushOut(o,px,py,oy){let hit=null;solids(o.x,o.y,(cx,cy,rx,ry)=>{const ax=rx+px,ay=ry+py,dx=(o.x-cx)/ax,dy=(o.y+oy-cy)/ay,d=dx*dx+dy*dy;if(d<1){const m=Math.sqrt(d)||.01;o.x=cx+dx/m*ax;o.y=cy+dy/m*ay-oy;const nm=Math.hypot(dx/ax,dy/ay)||1;hit={nx:dx/ax/nm,ny:dy/ay/nm};}});return hit;}
 function topple(){
  if(S.tower.length<2){S.theta=clamp(S.theta,-THETA_MAX,THETA_MAX);S.omega*=-.3;return;}
  const i=S.tower.length-1,pos=catPos(i),c=S.tower.pop(),dir=Math.sign(S.theta)||1;
- S.fallen.push({c,x:pos.x,y:pos.y,tx:S.p.x+dir*rand(80,120),ty:S.p.y+rand(-30,30),t:0,life:S.catchT||5});
+ S.fallen.push({c,x:pos.x,y:pos.y,tx:S.p.x+dir*rand(80,120),ty:S.p.y+rand(-30,30),t:0,life:S.catchT||5});{const f=S.fallen[S.fallen.length-1],o={x:f.tx,y:f.ty};pushOut(o,20,14,0);f.tx=o.x;f.ty=o.y;}
  S.theta*=.45;S.omega*=.3;S.topples=(S.topples||0)+1;sfx('topple');S.shake=.2;addFx('text',pos.x,pos.y,'Whoa!');
 }
 // ---------- cards ----------
@@ -377,6 +382,7 @@ function bossAI(e,dt){const p=S.p,ang=Math.atan2(p.y-e.y,p.x-e.x),d=Math.sqrt(di
 function spawnPest(type,scale){
  const d=PESTS[type],W=cv.width/zoom/2+80,H=cv.height/zoom/2+80,side=Math.floor(Math.random()*4);
  let x,y;if(side<2){x=S.p.x+rand(-W,W);y=S.p.y+(side?H:-H);}else{x=S.p.x+(side===2?W:-W);y=S.p.y+rand(-H,H);}
+ {const pv=Math.hypot(S.p.vx,S.p.vy);if(!d.boss&&pv>60&&Math.random()<.4){const a=Math.atan2(S.p.vy,S.p.vx)+rand(-.8,.8),c=Math.cos(a),sn=Math.sin(a),t=Math.min(W/Math.abs(c||1e-6),H/Math.abs(sn||1e-6));x=S.p.x+c*t;y=S.p.y+sn*t;}}
  const e={type,x,y,hp:d.hp*scale,max:d.hp*scale,sp:d.sp*rand(.9,1.1),r:d.r,xp:d.xp,w:d.w,boss:!!d.boss,t:rand(0,3),flash:0,stun:0,slow:0,dashT:0};
  S.enemies.push(e);return e;
 }
@@ -386,7 +392,7 @@ function spawning(dt){
  if(S.t>(S.eliteT||(S.eliteT=45))&&!(S.boss&&!ENDLESS)){S.eliteT=S.t+rand(55,80);const pl=(YARD.waves.filter(w=>S.t>=w[0]).pop()||YARD.waves[0])[1],m=spawnPest(pl[Math.floor(Math.random()*pl.length)],9*(1+S.t/230)*(1+.08*YARD.hard));m.w*=1.55;m.r*=1.45;m.sp*=.85;m.xp=8;m.elite=true;addFx('text',S.p.x,S.p.y-90,'Elite pest! It carries treasure');}
  if(!S.miniDone&&S.t>=YARD.len/2&&YARD.hard>0){S.miniDone=true;let big=YARD.waves[YARD.waves.length-1][1][0];const m=spawnPest(big,14*(1+S.t/230));m.w*=2.2;m.r*=2;m.xp=15;m.mini=true;addFx('banner',0,0,'A giant '+big+'!');sfx('boss');}
  if(!S.opened){S.opened=1;const t0=YARD.waves[0][1];for(let k=0;k<3;k++)spawnPest(t0[k%t0.length],1+.08*YARD.hard);}
- const rate=(.95+S.t/62)*(1+.11*YARD.hard)*(300/YARD.len)**.35;S.spawnAcc+=rate*dt;
+ const rate=(.9+S.t/68)*(1+.11*YARD.hard)*(300/YARD.len)**.35;S.spawnAcc+=rate*dt;
  let pool=YARD.waves[0][1];for(const w of YARD.waves)if(S.t>=w[0])pool=w[1];
  const scale=(1+S.t/200)*(1+.16*YARD.hard);
  while(S.spawnAcc>=1){S.spawnAcc--;if(S.enemies.length>240)break;const t=pool[Math.floor(Math.random()*pool.length)];spawnPest(t,scale);if(t==='ants'){spawnPest(t,scale);spawnPest(t,scale);}}
@@ -402,9 +408,11 @@ function update(dt){
  S.t+=dt;const p=S.p;
  // move
  const d=inputDir(),tx=d.x*p.speed,ty=d.y*p.speed,acc=950*dt;
- const pvx=p.vx;p.vx+=clamp(tx-p.vx,-acc,acc);p.vy+=clamp(ty-p.vy,-acc,acc);
+ const pvx=p.vx,pvy=p.vy;p.vx+=clamp(tx-p.vx,-acc,acc);p.vy+=clamp(ty-p.vy,-acc,acc);
  p.x+=p.vx*dt;p.y+=p.vy*dt;
- const ax=(p.vx-pvx)/dt;S.omega-=ax*.0036*(1+.18*weight())*Math.pow(.8,S.tape)*WOB*(S.nip>0?.25:1)*dt*60/60;
+ const ax=(p.vx-pvx)/dt;S.omega-=ax*.0036*(.264+.31*weight())*Math.pow(.8,S.tape)*WOB*(S.nip>0?.25:1)*dt*60/60;
+ {const ay=(p.vy-pvy)/dt;S.omega+=(Math.sign(S.theta)||Math.sign(S.omega)||1)*Math.abs(ay)*.0027*(.264+.31*weight())*Math.pow(.8,S.tape)*WOB*(S.nip>0?.25:1)*dt;}
+ {const h=pushOut(p,14,8,8);if(h){const vn=p.vx*h.nx+p.vy*h.ny;if(vn<0){if(vn<-70&&S.t>(S.bumpT||0)){S.bumpT=S.t+1;push((Math.sign(p.vx)||Math.sign(S.theta)||1)*.4*Math.min(1,-vn/150));addFx('hit',p.x-h.nx*14,p.y+8-h.ny*8);S.shake=.12;S.bumps=(S.bumps||0)+1;sfx('kill');}p.vx-=vn*h.nx;p.vy-=vn*h.ny;}}}
  // wobble physics
  const still=Math.hypot(p.vx,p.vy)<20,k=4.5*(1+.25*S.wide),c=(still?4.2:2.0)*(1+.2*S.wide);
  S.omega+=(-k*S.theta-c*S.omega)*dt;S.theta+=S.omega*dt;
