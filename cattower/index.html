@@ -27,6 +27,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #lean b{display:block;height:12px;border-radius:6px;background:rgba(0,0,0,.5);overflow:hidden;position:relative}
 #lean b i{position:absolute;top:0;bottom:0;left:50%;width:0;background:var(--green)}
 #lean b:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:#fff8}
+#fast{position:fixed;right:58px;top:calc(env(safe-area-inset-top) + 44px);pointer-events:auto;background:var(--panel);color:var(--cream);border:0;border-radius:8px;font:700 14px monospace;padding:8px 9px}#fast.on{background:var(--gold);color:#2a1d10}#fast[hidden]{display:none}#fast{pointer-events:none}#yardFast{font:700 15px monospace;border:0;border-radius:10px;padding:10px 14px;background:var(--panel);color:var(--cream);cursor:pointer;margin:2px 0 8px}#yardFast.on{background:var(--gold);color:#2a1d10}#yardFast[hidden]{display:none}#yardFast small{display:block;font:700 11px monospace;opacity:.8}
 #pause{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 44px);pointer-events:auto;background:var(--panel);color:var(--cream);border:0;border-radius:8px;font:700 14px monospace;padding:8px 11px}
 .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(20,14,8,.72);padding:20px;text-align:center}
 .screen[hidden]{display:none}
@@ -72,6 +73,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 <canvas id="c"></canvas>
 <div id="hud"><div id="hearts"></div><div id="lvl">LV 1</div><div id="timer">0:00</div></div>
 <div id="lean"><small>TOWER WOBBLE</small><b><i></i></b></div>
+<button id="fast" aria-label="Double speed" hidden>x2</button>
 <button id="pause" aria-label="Pause">II</button>
 <div id="bossbar"><b></b><i><u></u></i></div>
 <div id="xp"><i></i></div>
@@ -87,7 +89,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
   <p class="keys">Move: WASD or arrow keys, a controller, or drag anywhere on a phone. Cats attack on their own. Survive, then beat the boss to unlock the next yard.</p></div>
   </div>
 </div>
-<div class="screen" id="yards" hidden><h1>Pick a yard</h1><div id="yardList"></div><button class="btn" id="yardBack" style="background:#ddd;box-shadow:0 4px 0 #999">Back</button></div>
+<div class="screen" id="yards" hidden><h1>Pick a yard</h1><div id="yardList"></div><button id="yardFast" hidden></button><button class="btn" id="yardBack" style="background:#ddd;box-shadow:0 4px 0 #999">Back</button></div>
 <div class="screen" id="shop" hidden><h1>Cat Shop</h1><p id="shopBones"></p><div class="list" id="shopList"></div><button class="btn back" id="shopBack">Back</button></div>
 <div class="screen" id="goals" hidden><h1>Goals</h1><p id="goalStats" class="keys"></p><div class="list" id="goalList"></div><button class="btn back" id="goalsBack">Back</button></div>
 <div class="screen" id="levelup" hidden><h1>Level up!</h1><p>Pick one (or press 1, 2, 3)</p><div id="cards"></div><button class="btn sm" id="reroll" hidden>Reroll</button></div>
@@ -169,7 +171,7 @@ let SV=loadSave();const saveNow=()=>store.set('save',SV);
 function checkAch(){const u=store.get('unlocked',0),got=[];for(const a of ACH)if(!SV.ach[a.id]&&a.t(SV.st,u)){SV.ach[a.id]=1;SV.bones+=10;got.push(a);}return got;}
 checkAch();saveNow();
 const catUnlocked=k=>NOSAVE||BASE_CATS.includes(k)||ACH.some(a=>a.cat===k&&SV.ach[a.id]);
-let CUR=null,UPD=1,WOB=1,ENDLESS=false;
+let CUR=null,UPD=1,WOB=1,ENDLESS=false,FASTOK=false;
 const catImg=c=>c.tier>1?c.type+(c.path==='b'?'3':'2'):c.type;
 
 // ---------- state ----------
@@ -564,13 +566,14 @@ function endRun(){S.over=true;S.paused=true;const m=Math.floor(S.t/60),s=Math.fl
  $('over').hidden=false;$('levelup').hidden=true;sfx(S.won?'win':'lose');playMusic('menu');
  window.__result={won:S.won,t:S.t,level:S.level,kills:S.kills,cats:S.tower.length,lost:S.lost,caught:S.caught};}
 function togglePause(force){if(S.over||!$('levelup').hidden||!$('title').hidden||!$('yards').hidden||!$('shop').hidden||!$('goals').hidden)return;const on=force===true?true:!S.paused;S.paused=on;$('paused').hidden=!on;}
-function start(){initAudio();reset();playMusic(YARD.id);loadMus('boss');S.paused=false;$('title').hidden=true;$('over').hidden=true;$('paused').hidden=true;last=performance.now();}
+function start(){{const yi=YARDS.indexOf(YARD);FASTOK=store.get('unlocked',0)>yi||(yi===YARDS.length-1&&!!SV.st.beatAll);const fb=$('fast');fb.hidden=!(FASTOK&&OPT.fast);fb.classList.toggle('on',!!OPT.fast);}initAudio();reset();playMusic(YARD.id);loadMus('boss');S.paused=false;$('title').hidden=true;$('over').hidden=true;$('paused').hidden=true;last=performance.now();}
 function showYards(){const un=TEST?99:store.get('unlocked',0);$('yardList').innerHTML='';
  YARDS.forEach((y,i)=>{const b=document.createElement('button');b.className='yard';b.disabled=i>un;
   b.innerHTML=`<img src="${SPR[y.boss]}" alt=""><span><b>${i<=un?y.name:'Locked'}</b><small>${i<=un?Math.round(y.len/60)+' min · boss: '+PESTS[y.boss].name.replace('The ',''):'Beat '+YARDS[i-1].name+' to unlock'}</small></span>`;
   b.onclick=()=>{YARD=y;ENDLESS=false;$('yards').hidden=true;start();};const row=document.createElement('div');row.className='yrow';row.appendChild(b);
   if(i<un||(i===YARDS.length-1&&SV.st.beatAll)){const eb=document.createElement('button');eb.className='btn sm';const bt=(SV.st.end||{})[y.id];eb.innerHTML='Endless<small>'+(bt?'best '+Math.floor(bt/60)+':'+String(Math.floor(bt%60)).padStart(2,'0'):'no end')+'</small>';eb.onclick=()=>{YARD=y;ENDLESS=true;$('yards').hidden=true;start();};row.appendChild(eb);}
   $('yardList').appendChild(row);});
+ {const yf=$('yardFast'),any=store.get('unlocked',0)>0||!!SV.st.beatAll;yf.hidden=!any;yf.classList.toggle('on',!!OPT.fast);yf.innerHTML='Speed: '+(OPT.fast?'x2':'x1')+'<small>x2 works on yards you have beaten</small>';}
  $('title').hidden=true;$('over').hidden=true;$('yards').hidden=false;}
 function showShop(){$('shopBones').innerHTML=`You have <b style="color:#ffc94a">${SV.bones}</b> <img class="bi" src="${SPR.bone}" alt=""> fish bones. You earn them every run, win or lose.`;$('shopList').innerHTML='';
  for(const u of UPS){const l=SV.up[u.id]||0,full=l>=u.max,cost=full?0:upCost(u,l),b=document.createElement('button');b.className='row';b.disabled=full||SV.bones<cost;if(b.disabled&&!full)b.classList.add('off');
@@ -588,7 +591,7 @@ const BONE=()=>`<img class="bi" src="${SPR.bone}" alt=""> ${SV.bones}`;
 function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidden=true;$('title').hidden=false;$('boneTag').innerHTML=BONE();}
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;$('goalsBtn').onclick=showGoals;$('shopBack').onclick=showTitle;$('goalsBack').onclick=showTitle;$('boneTag').innerHTML=BONE();
 document.querySelectorAll('[data-opt]').forEach(el=>{el.value=OPT[el.dataset.opt];el.oninput=()=>{OPT[el.dataset.opt]=+el.value;document.querySelectorAll(`[data-opt="${el.dataset.opt}"]`).forEach(o=>o.value=el.value);initAudio();setVol();if(el.dataset.opt==='sfx')sfx('pick');};});$('setBtn').onclick=()=>{$('setBox').hidden=!$('setBox').hidden;$('how').hidden=true;};$('quit').onclick=()=>{S.over=true;S.paused=true;$('paused').hidden=true;playMusic('menu');showTitle();};
-$('start').onclick=showYards;$('again').onclick=showYards;$('yardBack').onclick=showTitle;$('resume').onclick=()=>togglePause(false);$('pause').onclick=()=>togglePause();
+$('start').onclick=showYards;$('again').onclick=showYards;$('yardBack').onclick=showTitle;$('resume').onclick=()=>togglePause(false);$('pause').onclick=()=>togglePause();$('yardFast').onclick=()=>{OPT.fast=OPT.fast?0:1;store.set('opt',OPT);sfx('pick');showYards();};
 function resize(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;zoom=r*clamp(Math.min(innerWidth,innerHeight)/620,.62,1.15);}
 addEventListener('resize',resize);resize();
 
@@ -613,7 +616,7 @@ function gpMenu(now){const gp=navigator.getGamepads?[...navigator.getGamepads()]
  GPS.prev=cur;}
 let last=performance.now();const SPEED=TEST?+(params.get('speed')||1):1;
 function frame(now){let dt=(now-last)/1000;last=now;if(!(dt>0))dt=1/60;dt=Math.min(.05,Math.max(.002,dt));if(S&&!(S.theta===S.theta&&S.omega===S.omega)){S.theta=0;S.omega=0;}
- if(!S.paused&&!S.over){const steps=SPEED>1?SPEED:1;for(let i=0;i<steps&&!S.paused&&!S.over;i++)update(dt);}
+ if(!S.paused&&!S.over){const steps=SPEED>1?SPEED:(FASTOK&&OPT.fast?2:1);for(let i=0;i<steps&&!S.paused&&!S.over;i++)update(dt);}
  gpMenu(now);draw();requestAnimationFrame(frame);}
 reset();requestAnimationFrame(frame);
 window.__cts={aud:()=>({rm:RM.name,want:RM.want,real:MUS.real,sb:Object.keys(SBUF),loops:Object.keys(MBUF),st:AC&&AC.state}),get S(){return S;},start,update,applyCard,setYard:i=>{YARD=YARDS[i];}};
