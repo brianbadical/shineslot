@@ -323,7 +323,7 @@ function hurt(e,d,src){
  const crit=Math.random()<.08*luckyCount();d*=crit?2:1;if(e.curse>0)d*=1.5;e.hp-=d;if(CUR)S.dmgBy[CUR]=(S.dmgBy[CUR]||0)+d;e.flash=.08;
  if(d>=6&&S.fx.length<48&&(S.numT||0)<=0){addFx('num',e.x+rand(-8,8),e.y-e.r-4,Math.round(d),crit);S.numT=.035;}
  if(e.hp<=0&&!e.dead){e.dead=true;S.kills++;sfx('kill');addFx('poof',e.x,e.y,e.r);if(e.boss||e.mini){S.freeze=.09;S.shake=.35;}if(e.curse>0&&e.hexBoom){addFx('pop',e.x,e.y,75);for(const o of S.enemies)if(!o.dead&&dist2(e.x,e.y,o.x,o.y)<(75+o.r)**2)hurt(o,e.hexBoom);}if(e.xp>0)S.drops.push({x:e.x,y:e.y,v:e.xp,kind:'fish',born:S.t});
-  if(Math.random()<.015)S.drops.push({x:e.x+10,y:e.y,kind:'nip'});else if(Math.random()<.008)S.drops.push({x:e.x-10,y:e.y,kind:'heart'});else if(e.mini||Math.random()<.006)S.drops.push({x:e.x,y:e.y+10,kind:'can'});
+  if(Math.random()<.015)S.drops.push({x:e.x+10,y:e.y,kind:'nip'});else if(Math.random()<.003)S.drops.push({x:e.x-10,y:e.y,kind:'heart'});else if(e.mini||Math.random()<.0012)S.drops.push({x:e.x,y:e.y+10,kind:'can'});
   if(e.elite||(e.boss&&ENDLESS)){S.drops.push({x:e.x,y:e.y,kind:'chest'});S.freeze=.07;}
   if(e.boss){if(ENDLESS){S.boss=null;S.bossSpawned=false;S.bossKills=(S.bossKills||0)+1;playMusic(YARD.id);}else{S.won=true;endRun();}}}
 }
