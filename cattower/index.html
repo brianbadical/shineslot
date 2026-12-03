@@ -140,6 +140,8 @@ const YARDS=[
  {id:'bath',name:'Bath Time',len:600,boss:'cucumber',tile:'g_bath',bg:'#8fc7d6',hard:4,props:['duck','soap','sponge','towel','shampoo','tp','bubbles','toothcup','puddle'],
   waves:[[0,['fly','ants','roach']],[60,['snail','fly','roach','moth']],[140,['rat','fly','snail']],[240,['rat','moth','crow','roach']],[360,['rat','crow','squirrel','fly']],[480,['rat','rat','crow','squirrel','moth']]]},
 ];
+const RUN_LEN=420;for(const y of YARDS){const k=RUN_LEN/y.len;y.waves=y.waves.map(w=>[Math.round(w[0]*k),w[1]]);y.len=RUN_LEN;}
+const xpNeed=l=>Math.round((4+l*3)*(1+Math.min(.9,l*.08)));
 let YARD=YARDS[0];const THETA_MAX=.55;
 const store={get(k,d){try{const v=localStorage.getItem('cts-'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('cts-'+k,JSON.stringify(v));}catch(e){}}};
 
@@ -178,8 +180,8 @@ function reset(){
   tower:[{type:'tabby',tier:1,lvl:1,cd:0}],roster:new URLSearchParams(location.search).get('roster')?new URLSearchParams(location.search).get('roster').split(','):['tabby'].concat(Object.keys(CATS).filter(k=>k!=='tabby'&&catUnlocked(k)).sort(()=>Math.random()-.5).slice(0,5)),zones:[],
   theta:0,omega:0,tape:0,wide:0,nip:0,
   enemies:[],shots:[],fx:[],drops:[],fallen:[],eshots:[],tele:[],
-  xp:0,level:1,need:4,kills:0,lost:0,caught:0,spawnAcc:0,pendingLevels:0};
- const U=NOSAVE?{}:SV.up;S.p.maxHearts=S.p.hearts=6+(U.heart||0);S.p.speed*=1+.03*(U.speed||0);S.magUp=12*(U.magnet||0);UPD=1+.04*(U.claws||0);S.rerolls=U.reroll||0;S.lives=U.life?1:0;S.catchT=5+1.5*(U.net||0);WOB=1-.04*(U.tape||0);S.dmgBy={};S.merges=0;S.maxCats=1;
+  xp:0,level:1,need:5,kills:0,lost:0,caught:0,spawnAcc:0,pendingLevels:0};
+ const U=NOSAVE?{}:SV.up;S.p.maxHearts=S.p.hearts=Math.min(6,3+(U.heart||0));S.boneBonus=0;S.p.speed*=1+.03*(U.speed||0);S.magUp=12*(U.magnet||0);UPD=1+.04*(U.claws||0);S.rerolls=U.reroll||0;S.lives=U.life?1:0;S.catchT=5+1.5*(U.net||0);WOB=1-.04*(U.tape||0);S.dmgBy={};S.merges=0;S.maxCats=1;
  if(U.head){const r=S.roster.filter(k=>k!=='tabby');S.tower.push({type:r[Math.floor(Math.random()*r.length)]||'tabby',tier:1,lvl:1,cd:0});}
  updateHUD();
 }
@@ -275,7 +277,8 @@ function cardPool(){
  if(S.tape<3)out.push({kind:'tape',title:'Tape',desc:'The tower sways 20% less.',img:'i_tape',tag:'PERK'});
  if(S.wide<3)out.push({kind:'wide',title:'Wider Box',desc:'The tower settles back up faster.',img:'i_wide',tag:'PERK'});
  out.push({kind:'wheels',title:'Fast Wheels',desc:'Move 12% faster.',img:'i_wheels',tag:'PERK'});
- if((S.snacks||0)<3)out.push({kind:'heart',title:'Fish Snack',desc:'+1 max heart and heal 1. ('+(3-(S.snacks||0))+' left this run)',img:'heart',tag:'PERK'});
+ if((S.snacks||0)<3&&(S.p.maxHearts<6||S.p.hearts<S.p.maxHearts))out.push({kind:'heart',title:'Fish Snack',desc:(S.p.maxHearts<6?'+1 max heart and heal 1.':'Heal 1 heart.')+' ('+(3-(S.snacks||0))+' left this run)',img:'heart',tag:'PERK'});
+ if(S.level>=9||out.length<3)out.push({kind:'bones',title:'Bone Stash',desc:'Take 10 fish bones for the Cat Shop.',img:'bone',tag:'PERK'});
  return out;
 }
 function pickCards(){const pool=cardPool();const pick=[];
@@ -291,7 +294,8 @@ function applyCard(c){if(c.kind!=='merge')sfx('pick');
  if(c.kind==='tape')S.tape++;
  if(c.kind==='wide')S.wide++;
  if(c.kind==='wheels')S.p.speed*=1.12;
- if(c.kind==='heart'){S.snacks=(S.snacks||0)+1;S.p.maxHearts++;S.p.hearts=Math.min(S.p.maxHearts,S.p.hearts+1);}
+ if(c.kind==='bones')S.boneBonus=(S.boneBonus||0)+10;
+ if(c.kind==='heart'){S.snacks=(S.snacks||0)+1;S.p.maxHearts=Math.min(6,S.p.maxHearts+1);S.p.hearts=Math.min(S.p.maxHearts,S.p.hearts+1);}
 }
 function showLevelUp(){
  {const rb=$('reroll');rb.hidden=!(S.rerolls>0);rb.textContent='Reroll cards ('+S.rerolls+' left)';rb.onclick=()=>{if(S.rerolls>0){S.rerolls--;S.keepTitle=1;sfx('pick');showLevelUp();}};}
@@ -442,7 +446,7 @@ function update(dt){
   if(dr.pull||d2<mag*mag){const m=Math.sqrt(d2)||1;if(dr.pull){const sp=Math.min(m/dt,900+m);dr.x+=(p.x-dr.x)/m*sp*dt;dr.y+=(p.y-dr.y)/m*sp*dt;}else{dr.x+=(p.x-dr.x)/m*360*dt;dr.y+=(p.y-dr.y)/m*360*dt;}}
   if(d2<28*28){dr.got=true;if(dr.kind==='chest'){S.pendingLevels++;S.treasure=(S.treasure||0)+1;addFx('ring',p.x,p.y,120,'255,201,74');sfx('can');}else if(dr.kind==='can'){for(const o of S.drops)if(o.kind==='fish')o.pull=true;addFx('text',p.x,p.y-60,'Tuna time! All fish!');addFx('ring',p.x,p.y,260,'140,200,255');sfx('can');}else if(dr.kind==='heart'){S.p.hearts=Math.min(S.p.maxHearts,S.p.hearts+1);addFx('text',p.x,p.y-60,'+1 heart');sfx('heart');}else if(dr.kind==='nip'){S.nip=10;addFx('text',p.x,p.y-60,'Catnip! Steady...');sfx('nip');}else{S.xp+=dr.v*(fortune()?2:1);sfx('fish');}}}
  S.drops=S.drops.filter(d=>!d.got);
- while(S.xp>=S.need){S.xp-=S.need;S.level++;S.need=4+S.level*3;S.pendingLevels++;sfx('level');}
+ while(S.xp>=S.need){S.xp-=S.need;S.level++;S.need=xpNeed(S.level);S.pendingLevels++;sfx('level');}
  // fallen cats
  for(const f of S.fallen){f.t+=dt;if(f.t<.5){const k2=f.t/.5;f.x+=(f.tx-f.x)*k2*.3;f.y+=(f.ty-f.y)*k2*.3;}
   if(f.t>.4&&dist2(f.x,f.y,p.x,p.y)<44*44&&S.tower.length<8){f.done=true;S.tower.push(f.c);f.c.cd=.3;S.caught++;sfx('catch');addFx('text',f.x,f.y-30,'Caught!');}
@@ -550,8 +554,8 @@ function updateHUD(){
 function endRun(){S.over=true;S.paused=true;const m=Math.floor(S.t/60),s=Math.floor(S.t%60);
  const yi=YARDS.indexOf(YARD);if(S.won&&yi+1<YARDS.length&&store.get('unlocked',0)<yi+1){store.set('unlocked',yi+1);S.newYard=YARDS[yi+1].name;}
  let earn='';if(!NOSAVE){const st=SV.st;st.runs++;if(S.won)st.wins++;st.kills+=S.kills;st.caught+=S.caught;st.merges+=S.merges;st.time+=S.t;st.bestLv=Math.max(st.bestLv,S.level);st.maxCats=Math.max(st.maxCats,S.maxCats,S.tower.length);if(S.won&&S.lost===0)st.cleanWin=1;if(S.won&&yi===YARDS.length-1)st.beatAll=1;
-  const b1=Math.floor(S.kills/12),b2=S.level,b3=S.won?20+10*YARD.hard:0;const got=checkAch();const bk=Math.round((b1+b2+b3)*.1*(SV.up.bank||0));const tot=b1+b2+b3+bk+10*got.length;SV.bones+=b1+b2+b3+bk;saveNow();
-  earn=`<br><b style="color:#ffc94a">+${tot} <img class="bi" src="${SPR.bone}" alt=""> fish bones</b> <small>(pests ${b1}, level ${b2}${b3?', win '+b3:''}${got.length?', goals '+10*got.length:''})</small>`+got.map(a=>`<br><b style="color:#8be36a">Goal: ${a.name}!${a.cat?' New cat: '+CATS[a.cat].name:''}</b>`).join('');}
+  const b1=Math.floor(S.kills/12),b2=S.level,b3=S.won?20+10*YARD.hard:0;const got=checkAch();const bk=Math.round((b1+b2+b3)*.1*(SV.up.bank||0));const b4=S.boneBonus||0;const tot=b1+b2+b3+bk+b4+10*got.length;SV.bones+=b1+b2+b3+bk+b4;saveNow();
+  earn=`<br><b style="color:#ffc94a">+${tot} <img class="bi" src="${SPR.bone}" alt=""> fish bones</b> <small>(pests ${b1}, level ${b2}${b3?', win '+b3:''}${b4?', stash '+b4:''}${got.length?', goals '+10*got.length:''})</small>`+got.map(a=>`<br><b style="color:#8be36a">Goal: ${a.name}!${a.cat?' New cat: '+CATS[a.cat].name:''}</b>`).join('');}
  const dm=Object.entries(S.dmgBy).sort((a,b)=>b[1]-a[1]),dt0=dm.reduce((a,b)=>a+b[1],0)||1;const dmgHtml=dm.length?'<br><small>DAMAGE BY CAT</small>'+dm.map(([k,v])=>`<span style="display:flex;gap:8px;align-items:center;justify-content:center"><img src="${SPR[k]}" style="height:22px" alt=""><span style="width:150px;text-align:left">${CATS[k].name} ${Math.round(v/dt0*100)}%<i class="bar" style="width:${Math.max(3,Math.round(v/dm[0][1]*150))}px"></i></span></span>`).join(''):'';
  let endHtml='';if(ENDLESS){const e0=SV.st.end||(SV.st.end={}),old=e0[YARD.id]||0,nb=S.t>old;if(nb&&!NOSAVE){e0[YARD.id]=S.t;saveNow();}const f=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');endHtml=`<br><b style="color:#ffc94a">${nb?'New best time!':'Best: '+f(old)}</b><br>Bosses beaten: ${S.bossKills||0}`;}
  $('overTitle').textContent=ENDLESS?`Endless ${YARD.name}: ${m}:${String(s).padStart(2,'0')}`:S.won?`You beat ${PESTS[YARD.boss].name}!`:'The box got knocked over';
