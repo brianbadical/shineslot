@@ -158,7 +158,7 @@ const ACH=[
  {id:'lv10',name:'Big Brain',desc:'Reach level 10 in one run',cat:'calico',t:s=>s.bestLv>=10},
  {id:'catch3',name:'Good Hands',desc:'Catch 3 falling cats',cat:'mainecoon',t:s=>s.caught>=3},
  {id:'k300',name:'Pest Control',desc:'Beat 300 pests in total',cat:'kitten',t:s=>s.kills>=300},
- {id:'merge1',name:'Three Become One',desc:'Merge 3 cats',cat:'blackcat',t:s=>s.merges>=1},
+ {id:'merge1',name:'Glow Up',desc:'Transform a cat',cat:'blackcat',t:s=>s.merges>=1},
  {id:'y2',name:'Clean Plates',desc:'Beat the Kitchen Floor',t:(s,u)=>u>2},
  {id:'y3',name:'Snack Guard',desc:'Beat the Pantry',t:(s,u)=>u>3},
  {id:'y4',name:'Squeaky Clean',desc:'Beat Bath Time',t:s=>s.beatAll},
@@ -276,9 +276,7 @@ function topple(){
 function cardPool(){
  const out=[],n=S.tower.length+S.fallen.length;
  for(const t of S.roster){
-  const same=S.tower.filter(c=>c.type===t&&c.tier===1).length+(S.tower.length>=8&&S.tower.filter(c=>c.type===t&&c.tier===1).length>=2?0:0);
-  if(same>=2){out.push({kind:'merge',path:'a',type:t,title:CATS[t].n2,desc:'Merge 3 '+CATS[t].name+'s: '+CATS[t].d2+' Keeps your best stars.',img:t+'2',tag:'MERGE'});out.push({kind:'merge',path:'b',type:t,title:CATS[t].n3,desc:'Merge 3 '+CATS[t].name+'s: '+CATS[t].d3+' Keeps your best stars.',img:t+'3',tag:'MERGE'});}
-  else if(n<8)out.push({kind:'add',type:t,title:'Add '+CATS[t].name,desc:CATS[t].desc,img:t,tag:'NEW CAT'});
+  if(n<8&&S.tower.filter(c=>c.type===t).length+S.fallen.filter(f=>f.c.type===t).length<2)out.push({kind:'add',type:t,title:'Add '+CATS[t].name,desc:CATS[t].desc,img:t,tag:'NEW CAT'});
   const have=S.tower.filter(c=>c.type===t);
   if(have.length&&have.some(c=>c.lvl<5))out.push({kind:'lvl',type:t,title:CATS[t].name+' +1',desc:'More damage, attacks faster.',img:catImg(have.filter(x=>x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0]),tag:'UPGRADE'});
  }
@@ -289,15 +287,18 @@ function cardPool(){
  if(S.level>=9||out.length<3)out.push({kind:'bones',title:'Bone Stash',desc:'Take 10 fish bones for the Cat Shop.',img:'i_jar',tag:'PERK'});
  return out;
 }
-function pickCards(){const pool=cardPool();const pick=[];
+function evoPool(){const out=[];for(const x of S.tower)if(x.tier===1&&x.lvl>=2){const t=x.type;out.push({kind:'evo',path:'a',ref:x,type:t,title:CATS[t].n2,desc:CATS[t].d2,img:t+'2',tag:'TRANSFORM'},{kind:'evo',path:'b',ref:x,type:t,title:CATS[t].n3,desc:CATS[t].d3,img:t+'3',tag:'TRANSFORM'});}return out;}
+function pickCards(){if(S.trNow){const ev=evoPool();if(ev.length){const refs=[...new Set(ev.map(c=>c.ref))].sort((a,b)=>b.lvl-a.lvl+Math.random()-.5),pick=ev.filter(c=>c.ref===refs[0]);if(refs[1]){const o=ev.filter(c=>c.ref===refs[1]);pick.push(o[Math.floor(Math.random()*2)]);}else pick.push({kind:'bones',title:'Bone Stash',desc:'Take 10 fish bones for the Cat Shop.',img:'i_jar',tag:'PERK'});S.trHint='Pick a cat to transform';return pick;}S.trHint='No cat has a star yet, so here are normal cards. Star a cat to transform it next time.';}
+ const pool=cardPool();const pick=[];if(S.trNow){const l=pool.filter(c=>c.kind==='lvl');if(l.length){const c=l[Math.floor(Math.random()*l.length)];pick.push(c);pool.splice(pool.indexOf(c),1);}}
  const merges=pool.filter(c=>c.kind==='merge');if(merges.length){const t=merges[Math.floor(Math.random()*merges.length)].type;for(const m of merges.filter(m=>m.type===t)){pick.push(m);pool.splice(pool.indexOf(m),1);}}
  while(pick.length<3&&pool.length){const c=pool.splice(Math.floor(Math.random()*pool.length),1)[0];if(!pick.includes(c))pick.push(c);}
  return pick;}
-function applyCard(c){if(c.kind!=='merge')sfx('pick');
+function applyCard(c){if(c.kind!=='merge'&&c.kind!=='evo')sfx('pick');
  if(c.kind==='add')S.tower.push({type:c.type,tier:1,lvl:1,cd:0});
  if(c.kind==='merge'){S.merges++;sfx('merge');let removed=0;const keepLvl=Math.max(...S.tower.filter(x=>x.type===c.type&&x.tier===1).map(x=>x.lvl));
   for(let i=S.tower.length-1;i>=0&&removed<2;i--)if(S.tower[i].type===c.type&&S.tower[i].tier===1){S.tower.splice(i,1);removed++;}
   const idx=S.tower.findIndex(x=>x.type===c.type&&x.tier===1);if(idx>=0)S.tower[idx]={type:c.type,tier:2,path:c.path,lvl:keepLvl,cd:0};else S.tower.push({type:c.type,tier:2,path:c.path,lvl:keepLvl,cd:0});}
+ if(c.kind==='evo'){S.merges++;sfx('merge');c.ref.tier=2;c.ref.path=c.path;c.ref.cd=0;addFx('ring',S.p.x,S.p.y,140,'255,201,74');}
  if(c.kind==='lvl'){const tgt=S.tower.filter(x=>x.type===c.type&&x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0];if(tgt)tgt.lvl=Math.min(5,tgt.lvl+1);}
  if(c.kind==='tape')S.tape++;
  if(c.kind==='wide')S.wide++;
@@ -307,11 +308,13 @@ function applyCard(c){if(c.kind!=='merge')sfx('pick');
 }
 function showLevelUp(){
  {const rb=$('reroll');rb.hidden=!(S.rerolls>0);rb.textContent='Reroll cards ('+S.rerolls+' left)';rb.onclick=()=>{if(S.rerolls>0){S.rerolls--;S.keepTitle=1;sfx('pick');showLevelUp();}};}
- S.paused=true;const box=$('cards');box.innerHTML='';if(S.keepTitle)S.keepTitle=0;else{const tr=S.treasure>0;if(tr)S.treasure--;const h=$('levelup').querySelector('h1');h.innerHTML=tr?`<img src="${SPR.chest_open}" alt="" style="height:1.5em;vertical-align:-.4em"> Treasure!`:'Level up!';h.style.animation='none';h.offsetWidth;h.style.animation='';}
+ S.paused=true;const box=$('cards');box.innerHTML='';if(S.keepTitle)S.keepTitle=0;else{const tr=S.treasure>0;if(tr)S.treasure--;S.trNow=tr;S.trHint='';const h=$('levelup').querySelector('h1');h.innerHTML=tr?`<img src="${SPR.chest_open}" alt="" style="height:1.5em;vertical-align:-.4em"> Treasure!`:'Level up!';h.style.animation='none';h.offsetWidth;h.style.animation='';}
  const stars=n=>n>0?'★'.repeat(n):'<s>☆</s>';
  const cardViz=c=>{if(c.kind==='merge'){const th=S.tower.filter(x=>x.type===c.type&&x.tier===1).sort((a,b)=>b.lvl-a.lvl).slice(0,3);if(th.length<3)return'';const best=th[0].lvl-1;return'<span class="viz">'+th.map(x=>`<i><img src="${SPR[catImg(x)]}" alt="">${stars(x.lvl-1)}</i>`).join('<u>+</u>')+`<u>→</u><i class="res"><img src="${SPR[c.img]}" alt="">${stars(best)}</i></span>`;}
+  if(c.kind==='evo')return`<span class="viz"><i><img src="${SPR[catImg(c.ref)]}" alt="">${stars(c.ref.lvl-1)}</i><u>→</u><i class="res"><img src="${SPR[c.img]}" alt="">${stars(c.ref.lvl-1)}</i></span>`;
   if(c.kind==='lvl'){const t=S.tower.filter(x=>x.type===c.type&&x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0];if(!t)return'';return`<span class="viz"><i>${stars(t.lvl-1)}</i><u>→</u><i class="res">${stars(t.lvl)}</i></span>`;}return'';};
- for(const c of pickCards()){const b=document.createElement('button');b.className='card k-'+(c.kind==='add'||c.kind==='merge'||c.kind==='lvl'?c.kind:'perk');
+ const PC=pickCards();$('levelup').querySelector('p').textContent=(S.trNow&&S.trHint)||'Pick one (or press 1, 2, 3)';
+ for(const c of PC){const b=document.createElement('button');b.className='card k-'+(c.kind==='evo'?'merge':c.kind==='add'||c.kind==='merge'||c.kind==='lvl'?c.kind:'perk');
   b.innerHTML=`<img src="${SPR[c.img]}" alt=""><div><em>${c.tag}</em><strong>${c.title}</strong><span>${c.desc}</span>${cardViz(c)}</div><kbd>${box.children.length+1}</kbd>`;
   b.onclick=()=>{applyCard(c);S.pendingLevels--;if(S.pendingLevels>0)showLevelUp();else{$('levelup').hidden=true;S.paused=false;}updateHUD();};
   box.appendChild(b);}
@@ -393,7 +396,7 @@ function spawnPest(type,scale){
 function spawning(dt){
  if(ENDLESS){const bn=Math.floor(S.t/YARD.len);if(bn>(S.bossN||0)&&!S.boss){S.bossN=bn;S.bossSpawned=true;S.boss=spawnPest(YARD.boss,(1.05+.12*YARD.hard)*(ENDLESS?1+.7*(S.bossN-1):1));S.boss.stun=1.9;{const an=Math.random()*6.283;S.boss.x=S.p.x+Math.cos(an)*330;S.boss.y=S.p.y+Math.sin(an)*330;S.boss.intro=1.9;for(const e of S.enemies)if(!e.boss&&dist2(e.x,e.y,S.boss.x,S.boss.y)<150*150){const a2=Math.atan2(e.y-S.boss.y,e.x-S.boss.x);e.x+=Math.cos(a2)*120;e.y+=Math.sin(a2)*120;}}addFx('bossin',0,0,PESTS[YARD.boss].name);sfx('boss');MUS.boost=1.14;playMusic('boss');}}
  else if(S.t>=YARD.len){if(!S.bossSpawned){S.bossN=1;S.bossSpawned=true;S.boss=spawnPest(YARD.boss,(1.05+.12*YARD.hard)*(ENDLESS?1+.7*(S.bossN-1):1));S.boss.stun=1.9;{const an=Math.random()*6.283;S.boss.x=S.p.x+Math.cos(an)*330;S.boss.y=S.p.y+Math.sin(an)*330;S.boss.intro=1.9;for(const e of S.enemies)if(!e.boss&&dist2(e.x,e.y,S.boss.x,S.boss.y)<150*150){const a2=Math.atan2(e.y-S.boss.y,e.x-S.boss.x);e.x+=Math.cos(a2)*120;e.y+=Math.sin(a2)*120;}}addFx('bossin',0,0,PESTS[YARD.boss].name);sfx('boss');MUS.boost=1.14;playMusic('boss');}return;}
- if(S.t>(S.eliteT||(S.eliteT=45))&&!(S.boss&&!ENDLESS)){S.eliteT=S.t+rand(55,80);const pl=(YARD.waves.filter(w=>S.t>=w[0]).pop()||YARD.waves[0])[1],m=spawnPest(pl[Math.floor(Math.random()*pl.length)],9*(1+S.t/230)*(1+.08*YARD.hard));m.w*=1.55;m.r*=1.45;m.sp*=.85;m.xp=8;m.elite=true;addFx('text',S.p.x,S.p.y-90,'Elite pest! It carries treasure');}
+ if(S.t>(S.eliteT||(S.eliteT=45))&&!(S.boss&&!ENDLESS)){S.eliteT=S.t+rand(55,80);const pl=(YARD.waves.filter(w=>S.t>=w[0]).pop()||YARD.waves[0])[1],m=spawnPest(pl[Math.floor(Math.random()*pl.length)],9*(1+S.t/230)*(1+.08*YARD.hard));m.w*=1.55;m.r*=1.45;m.sp*=.85;m.xp=8;m.elite=true;addFx('text',S.p.x,S.p.y-90,'Elite pest! Its chest transforms a cat');}
  if(!S.miniDone&&S.t>=YARD.len/2&&YARD.hard>0){S.miniDone=true;let big=YARD.waves[YARD.waves.length-1][1][0];const m=spawnPest(big,14*(1+S.t/230));m.w*=2.2;m.r*=2;m.xp=15;m.mini=true;addFx('banner',0,0,'A giant '+big+'!');sfx('boss');}
  if(!S.opened){S.opened=1;const t0=YARD.waves[0][1];for(let k=0;k<3;k++)spawnPest(t0[k%t0.length],1+.08*YARD.hard);}
  const rate=(.66+S.t/140)*(1+.11*YARD.hard)*(300/YARD.len)**.35;S.spawnAcc+=rate*dt;
