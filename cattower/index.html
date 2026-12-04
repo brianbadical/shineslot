@@ -67,6 +67,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 .card kbd{position:absolute;right:6px;bottom:5px;font:700 11px monospace;background:#2a1d10;color:#fff6e0;border-radius:5px;padding:2px 6px;opacity:.7}
 @media (max-width:640px){.card{padding:26px 10px 10px}.card kbd{display:none}}
 .yard,.list>*{border:2px solid #2a1d10}
+.viz{display:flex!important;flex-direction:row!important;align-items:flex-end;gap:5px;margin-top:5px;font:700 11px monospace;color:#8a5a00}.viz i{display:flex;flex-direction:column;align-items:center;font-style:normal;line-height:1.1}.viz img{width:26px;height:26px;object-fit:contain}.viz u{text-decoration:none;align-self:center;font-size:14px;color:#5a4630}.viz s{text-decoration:none;opacity:.55;font-weight:400}.viz .res{background:#ffe39a;border-radius:6px;padding:2px 5px;color:#7a4a00}
 </style>
 </head>
 <body>
@@ -307,8 +308,11 @@ function applyCard(c){if(c.kind!=='merge')sfx('pick');
 function showLevelUp(){
  {const rb=$('reroll');rb.hidden=!(S.rerolls>0);rb.textContent='Reroll cards ('+S.rerolls+' left)';rb.onclick=()=>{if(S.rerolls>0){S.rerolls--;S.keepTitle=1;sfx('pick');showLevelUp();}};}
  S.paused=true;const box=$('cards');box.innerHTML='';if(S.keepTitle)S.keepTitle=0;else{const tr=S.treasure>0;if(tr)S.treasure--;const h=$('levelup').querySelector('h1');h.innerHTML=tr?`<img src="${SPR.chest_open}" alt="" style="height:1.5em;vertical-align:-.4em"> Treasure!`:'Level up!';h.style.animation='none';h.offsetWidth;h.style.animation='';}
+ const stars=n=>n>0?'★'.repeat(n):'<s>☆</s>';
+ const cardViz=c=>{if(c.kind==='merge'){const th=S.tower.filter(x=>x.type===c.type&&x.tier===1).sort((a,b)=>b.lvl-a.lvl).slice(0,3);if(th.length<3)return'';const best=th[0].lvl-1;return'<span class="viz">'+th.map(x=>`<i><img src="${SPR[catImg(x)]}" alt="">${stars(x.lvl-1)}</i>`).join('<u>+</u>')+`<u>→</u><i class="res"><img src="${SPR[c.img]}" alt="">${stars(best)}</i></span>`;}
+  if(c.kind==='lvl'){const t=S.tower.filter(x=>x.type===c.type&&x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0];if(!t)return'';return`<span class="viz"><i>${stars(t.lvl-1)}</i><u>→</u><i class="res">${stars(t.lvl)}</i></span>`;}return'';};
  for(const c of pickCards()){const b=document.createElement('button');b.className='card k-'+(c.kind==='add'||c.kind==='merge'||c.kind==='lvl'?c.kind:'perk');
-  b.innerHTML=`<img src="${SPR[c.img]}" alt=""><div><em>${c.tag}</em><strong>${c.title}</strong><span>${c.desc}</span></div><kbd>${box.children.length+1}</kbd>`;
+  b.innerHTML=`<img src="${SPR[c.img]}" alt=""><div><em>${c.tag}</em><strong>${c.title}</strong><span>${c.desc}</span>${cardViz(c)}</div><kbd>${box.children.length+1}</kbd>`;
   b.onclick=()=>{applyCard(c);S.pendingLevels--;if(S.pendingLevels>0)showLevelUp();else{$('levelup').hidden=true;S.paused=false;}updateHUD();};
   box.appendChild(b);}
  $('levelup').hidden=false;
