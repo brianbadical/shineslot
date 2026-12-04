@@ -259,7 +259,7 @@ function catPos(i){ // world position of cat i on the tower
  let h=8;for(let k=0;k<i;k++)h+=CATS[S.tower[k].type].h;h+=CATS[S.tower[i].type].h/2;
  return{x:S.p.x+Math.sin(S.theta)*h,y:S.p.y-12-Math.cos(S.theta)*h,h};
 }
-function push(imp){const mult=(1+.18*weight())*Math.pow(.8,S.tape)*WOB*(S.nip>0?.25:1);S.omega+=imp*mult;}
+function push(imp){const mult=(1+.18*weight())*Math.pow(.9,S.tape)*WOB*(S.nip>0?.25:1);S.omega+=imp*mult;}
 function solids(x,y,cb){
  const L=760;for(let cx=Math.floor((x-220)/L);cx<=Math.floor((x+220)/L);cx++)for(let cy=Math.floor((y-220)/L);cy<=Math.floor((y+220)/L);cy++){if(hash(cx*3+1,cy*5+2)>=.78)continue;const im=IMG['L_'+YARD.id+'_'+Math.floor(hash(cy+3,cx+9)*6)];if(!im||!im.complete)continue;const lx=cx*L+L*.15+hash(cx+11,cy)*L*.7,ly=cy*L+L*.15+hash(cx,cy+23)*L*.7;if(lx*lx+ly*ly<230*230)continue;const rx=im.width*.66*.3,ry=rx*.4;cb(lx,ly-ry,rx,ry);}
  const C=220;for(let cx=Math.floor((x-60)/C);cx<=Math.floor((x+60)/C);cx++)for(let cy=Math.floor((y-60)/C);cy<=Math.floor((y+60)/C);cy++){const r=hash(cx,cy);if(r<.45&&Math.abs(cx)+Math.abs(cy)>1)cb(cx*C+r*C,cy*C+hash(cx+7,cy)*C+10,13,8);}
@@ -281,7 +281,7 @@ function cardPool(){
   const have=S.tower.filter(c=>c.type===t);
   if(have.length&&have.some(c=>c.lvl<5))out.push({kind:'lvl',type:t,title:CATS[t].name+' +1',desc:'More damage, attacks faster.',img:catImg(have[0]),tag:'UPGRADE'});
  }
- if(S.tape<3)out.push({kind:'tape',title:'Tape',desc:'The tower sways 20% less.',img:'i_tape',tag:'PERK'});
+ if(S.tape<3)out.push({kind:'tape',title:'Tape',desc:'The tower sways 10% less.',img:'i_tape',tag:'PERK'});
  if(S.wide<3)out.push({kind:'wide',title:'Wider Box',desc:'The tower settles back up faster.',img:'i_wide',tag:'PERK'});
  out.push({kind:'wheels',title:'Fast Wheels',desc:'Move 12% faster.',img:'i_wheels',tag:'PERK'});
  if((S.snacks||0)<3&&(S.p.maxHearts<6||S.p.hearts<S.p.maxHearts))out.push({kind:'heart',title:'Fish Snack',desc:(S.p.maxHearts<6?'+1 max heart and heal 1.':'Heal 1 heart.')+' ('+(3-(S.snacks||0))+' left this run)',img:'heart',tag:'PERK'});
@@ -410,8 +410,8 @@ function update(dt){
  const d=inputDir(),tx=d.x*p.speed,ty=d.y*p.speed,acc=950*dt;
  const pvx=p.vx,pvy=p.vy;p.vx+=clamp(tx-p.vx,-acc,acc);p.vy+=clamp(ty-p.vy,-acc,acc);
  p.x+=p.vx*dt;p.y+=p.vy*dt;
- const ax=(p.vx-pvx)/dt;S.omega-=ax*.0031*(.264+.31*weight())*Math.pow(.8,S.tape)*WOB*(S.nip>0?.25:1)*dt*60/60;
- {const ay=(p.vy-pvy)/dt;if(Math.abs(ax)>40&&Math.abs(ay)>40)S.vsg=Math.sign(ax*ay);S.omega-=(S.vsg||1)*ay*.0031*(.264+.31*weight())*Math.pow(.8,S.tape)*WOB*(S.nip>0?.25:1)*dt;}
+ const ax=(p.vx-pvx)/dt;S.omega-=ax*.0031*(.264+.31*weight())*Math.pow(.9,S.tape)*WOB*(S.nip>0?.25:1)*dt*60/60;
+ {const ay=(p.vy-pvy)/dt;if(Math.abs(ax)>40&&Math.abs(ay)>40)S.vsg=Math.sign(ax*ay);S.omega-=(S.vsg||1)*ay*.0031*(.264+.31*weight())*Math.pow(.9,S.tape)*WOB*(S.nip>0?.25:1)*dt;}
  {const h=pushOut(p,14,8,8);if(h){const vn=p.vx*h.nx+p.vy*h.ny;if(vn<0){if(vn<-70&&S.t>(S.bumpT||0)){S.bumpT=S.t+1;push((Math.sign(p.vx)||Math.sign(S.theta)||1)*.4*Math.min(1,-vn/150));addFx('hit',p.x-h.nx*14,p.y+8-h.ny*8);S.shake=.12;S.bumps=(S.bumps||0)+1;sfx('kill');}p.vx-=vn*h.nx;p.vy-=vn*h.ny;}}}
  // wobble physics
  const still=Math.hypot(p.vx,p.vy)<20,k=4.5*(1+.25*S.wide),c=(still?4.2:2.0)*(1+.2*S.wide);
