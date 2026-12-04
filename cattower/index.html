@@ -276,10 +276,10 @@ function cardPool(){
  const out=[],n=S.tower.length+S.fallen.length;
  for(const t of S.roster){
   const same=S.tower.filter(c=>c.type===t&&c.tier===1).length+(S.tower.length>=8&&S.tower.filter(c=>c.type===t&&c.tier===1).length>=2?0:0);
-  if(same>=2){out.push({kind:'merge',path:'a',type:t,title:CATS[t].n2,desc:'Merge 3 '+CATS[t].name+'s: '+CATS[t].d2,img:t+'2',tag:'MERGE'});out.push({kind:'merge',path:'b',type:t,title:CATS[t].n3,desc:'Merge 3 '+CATS[t].name+'s: '+CATS[t].d3,img:t+'3',tag:'MERGE'});}
+  if(same>=2){out.push({kind:'merge',path:'a',type:t,title:CATS[t].n2,desc:'Merge 3 '+CATS[t].name+'s: '+CATS[t].d2+' Keeps your best stars.',img:t+'2',tag:'MERGE'});out.push({kind:'merge',path:'b',type:t,title:CATS[t].n3,desc:'Merge 3 '+CATS[t].name+'s: '+CATS[t].d3+' Keeps your best stars.',img:t+'3',tag:'MERGE'});}
   else if(n<8)out.push({kind:'add',type:t,title:'Add '+CATS[t].name,desc:CATS[t].desc,img:t,tag:'NEW CAT'});
   const have=S.tower.filter(c=>c.type===t);
-  if(have.length&&have.some(c=>c.lvl<5))out.push({kind:'lvl',type:t,title:CATS[t].name+' +1',desc:'More damage, attacks faster.',img:catImg(have[0]),tag:'UPGRADE'});
+  if(have.length&&have.some(c=>c.lvl<5))out.push({kind:'lvl',type:t,title:CATS[t].name+' +1',desc:'More damage, attacks faster.',img:catImg(have.filter(x=>x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0]),tag:'UPGRADE'});
  }
  if(S.tape<3)out.push({kind:'tape',title:'Tape',desc:'The tower sways 10% less.',img:'i_tape',tag:'PERK'});
  if(S.wide<3)out.push({kind:'wide',title:'Wider Box',desc:'The tower settles back up faster.',img:'i_wide',tag:'PERK'});
@@ -297,7 +297,7 @@ function applyCard(c){if(c.kind!=='merge')sfx('pick');
  if(c.kind==='merge'){S.merges++;sfx('merge');let removed=0;const keepLvl=Math.max(...S.tower.filter(x=>x.type===c.type&&x.tier===1).map(x=>x.lvl));
   for(let i=S.tower.length-1;i>=0&&removed<2;i--)if(S.tower[i].type===c.type&&S.tower[i].tier===1){S.tower.splice(i,1);removed++;}
   const idx=S.tower.findIndex(x=>x.type===c.type&&x.tier===1);if(idx>=0)S.tower[idx]={type:c.type,tier:2,path:c.path,lvl:keepLvl,cd:0};else S.tower.push({type:c.type,tier:2,path:c.path,lvl:keepLvl,cd:0});}
- if(c.kind==='lvl'){const tgt=S.tower.filter(x=>x.type===c.type).sort((a,b)=>a.lvl-b.lvl)[0];tgt.lvl=Math.min(5,tgt.lvl+1);}
+ if(c.kind==='lvl'){const tgt=S.tower.filter(x=>x.type===c.type&&x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0];if(tgt)tgt.lvl=Math.min(5,tgt.lvl+1);}
  if(c.kind==='tape')S.tape++;
  if(c.kind==='wide')S.wide++;
  if(c.kind==='wheels')S.p.speed*=1.12;
