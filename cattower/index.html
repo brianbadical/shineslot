@@ -68,6 +68,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 @media (max-width:640px){.card{padding:26px 10px 10px}.card kbd{display:none}}
 .yard,.list>*{border:2px solid #2a1d10}
 .viz{display:flex!important;flex-direction:row!important;align-items:flex-end;gap:5px;margin-top:5px;font:700 11px monospace;color:#8a5a00}.viz i{display:flex;flex-direction:column;align-items:center;font-style:normal;line-height:1.1}.viz img{width:26px;height:26px;object-fit:contain}.viz u{text-decoration:none;align-self:center;font-size:14px;color:#5a4630}.viz s{text-decoration:none;opacity:.55;font-weight:400}.viz .res{background:#ffe39a;border-radius:6px;padding:2px 5px;color:#7a4a00}
+.screen>*,#hud,#lean,#fast,#pause,#bossbar{zoom:var(--ui,1)}
 </style>
 </head>
 <body>
@@ -608,7 +609,7 @@ function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidde
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;$('goalsBtn').onclick=showGoals;$('shopBack').onclick=showTitle;$('goalsBack').onclick=showTitle;$('boneTag').innerHTML=BONE();
 document.querySelectorAll('[data-opt]').forEach(el=>{el.value=OPT[el.dataset.opt];el.oninput=()=>{OPT[el.dataset.opt]=+el.value;document.querySelectorAll(`[data-opt="${el.dataset.opt}"]`).forEach(o=>o.value=el.value);initAudio();setVol();if(el.dataset.opt==='sfx')sfx('pick');};});$('setBtn').onclick=()=>{$('setBox').hidden=!$('setBox').hidden;$('how').hidden=true;};$('quit').onclick=()=>{S.over=true;S.paused=true;$('paused').hidden=true;playMusic('menu');showTitle();};
 $('start').onclick=showYards;$('again').onclick=showYards;$('yardBack').onclick=showTitle;$('resume').onclick=()=>togglePause(false);$('pause').onclick=()=>togglePause();$('yardFast').onclick=()=>{OPT.fast=OPT.fast?0:1;store.set('opt',OPT);sfx('pick');showYards();};
-function resize(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;zoom=r*clamp(Math.min(innerWidth,innerHeight)/620,.62,1.15);}
+function resize(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;const m=Math.min(innerWidth,innerHeight),k=clamp(m/800,1,2.2);zoom=r*clamp(m/620,.62,1.15)*k;document.documentElement.style.setProperty('--ui',k);}
 addEventListener('resize',resize);resize();
 
 const KN={up:'Up',down:'Down',left:'Left',right:'Right',pause:'Pause'};
