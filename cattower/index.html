@@ -529,7 +529,7 @@ function draw(){
  for(const f of S.fx){const k=f.t/f.life;
   if(f.kind==='pop'){ctx.fillStyle=`rgba(176,92,255,${.5*(1-k)})`;ctx.beginPath();ctx.arc(f.x,f.y,f.a*(.4+.6*k),0,7);ctx.fill();}
   if(f.kind==='sleep'){ctx.strokeStyle=`rgba(150,190,255,${1-k})`;ctx.lineWidth=5;ctx.beginPath();ctx.arc(f.x,f.y,f.a*k,0,7);ctx.stroke();}
-  if(f.kind==='swipe'){ctx.strokeStyle=f.c?`rgba(255,205,70,${1-k})`:`rgba(255,240,220,${1-k})`;ctx.lineWidth=7;for(let j=0;j<3;j++){ctx.beginPath();ctx.arc(f.x,f.y,f.a*(.55+.2*j),f.b-1+k*.6,f.b-1+k*.6+1.4);ctx.stroke();}}
+  if(f.kind==='swipe'){ctx.strokeStyle=f.c?`rgba(255,205,70,${1-k})`:`rgba(255,240,220,${1-k})`;ctx.lineWidth=7;for(let j=0;j<3;j++){ctx.beginPath();ctx.arc(f.x,f.y,f.a*(.55+.2*j),f.b-1+k*.6,f.b-1+k*.6+1.4);ctx.stroke();}const pa=f.b-.3+k*.9;drawImg('fx_paw',f.x+Math.cos(pa)*f.a*.8,f.y+Math.sin(pa)*f.a*.8,44,false,Math.min(1,1.6*(1-k)),1,1,pa+Math.PI/2);}
   if(f.kind==='ring'){ctx.strokeStyle=`rgba(${f.b||'255,220,120'},${1-k})`;ctx.lineWidth=6;ctx.beginPath();ctx.arc(f.x,f.y,f.a*(.5+.5*k),0,7);ctx.stroke();}
   if(f.kind==='cone'){ctx.fillStyle=`rgba(190,230,255,${.45*(1-k)})`;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.arc(f.x,f.y,f.a,f.b-f.c,f.b+f.c);ctx.fill();}}
  // player box + tower
@@ -549,7 +549,7 @@ function draw(){
  if(S.nip>0){ctx.strokeStyle='rgba(140,230,110,.7)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x,p.y-40,50+Math.sin(S.t*8)*4,0,7);ctx.stroke();}
  for(const f of S.fx){const k=f.t/f.life;
   if(f.kind==='text'){ctx.fillStyle=`rgba(255,246,224,${1-k})`;ctx.strokeStyle=`rgba(0,0,0,${1-k})`;ctx.lineWidth=3;ctx.font='bold 16px "Trebuchet MS"';ctx.textAlign='center';ctx.strokeText(f.a,f.x,f.y-k*30);ctx.fillText(f.a,f.x,f.y-k*30);ctx.textAlign='left';}
-  if(f.kind==='bolt'){ctx.lineCap='round';for(const [col,lw] of [['rgba(120,200,255,'+(1-k)+')',6],['rgba(255,255,210,'+(1-k)+')',2.5]]){ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(f.x,f.y);for(let j=1;j<5;j++){const u=j/5,sd=Math.sin(f.x*7+f.y*3+j*12.9)*14;ctx.lineTo(f.x+(f.a-f.x)*u+sd,f.y+(f.b-f.y)*u-sd*.6);}ctx.lineTo(f.a,f.b);ctx.stroke();}}
+  if(f.kind==='bolt'){ctx.lineCap='round';for(const [col,lw] of [['rgba(120,200,255,'+(1-k)+')',6],['rgba(255,255,210,'+(1-k)+')',2.5]]){ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(f.x,f.y);for(let j=1;j<5;j++){const u=j/5,sd=Math.sin(f.x*7+f.y*3+j*12.9)*14;ctx.lineTo(f.x+(f.a-f.x)*u+sd,f.y+(f.b-f.y)*u-sd*.6);}ctx.lineTo(f.a,f.b);ctx.stroke();}drawImg('fx_bolt',f.a,f.b-10,30*(1+.5*k),false,1-k);}
   if(f.kind==='num'){const a=k<.6?1:(1-k)/.4,sz=(f.b?19:13)*(k<.15?.6+k/.15*.6:1.2-.2*Math.min(1,(k-.15)*3));ctx.font='bold '+sz.toFixed(1)+'px "Trebuchet MS"';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(40,20,10,'+a+')';ctx.fillStyle=f.b?'rgba(255,201,74,'+a+')':'rgba(255,255,255,'+a+')';ctx.strokeText(f.a,f.x,f.y-k*22);ctx.fillText(f.a,f.x,f.y-k*22);ctx.textAlign='left';}
   if(f.kind==='poof'){const R=(f.a||14)*(.5+k*.9);ctx.fillStyle='rgba(255,252,240,'+(.85*(1-k))+')';for(let j=0;j<6;j++){const an=j*1.047+f.x,rr=R*(.7+k*.9);ctx.beginPath();ctx.arc(f.x+Math.cos(an)*rr,f.y+Math.sin(an)*rr*.7-k*6,Math.max(.5,R*.5*(1-k*.7)),0,7);ctx.fill();}}
   if(f.kind==='hit'){ctx.strokeStyle=`rgba(232,71,75,${1-k})`;ctx.lineWidth=5;ctx.beginPath();ctx.arc(f.x,f.y,30+40*k,0,7);ctx.stroke();}}
