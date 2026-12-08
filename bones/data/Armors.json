@@ -1,0 +1,12 @@
+[
+null,
+{"id":1,"atypeId":1,"description":"The one Bones came with. Move: Headbutt.","etypeId":2,"traits":[{"code":43,"dataId":3,"value":1}],"iconIndex":325,"name":"Own Skull","note":"<OwnBone>","params":[0,0,0,0,0,0,0,0],"price":0},
+{"id":2,"atypeId":1,"description":"A perfectly good arm. Fits either side. Move: Jab.","etypeId":3,"traits":[{"code":43,"dataId":4,"value":1}],"iconIndex":326,"name":"Own Arm","note":"<OwnBone>","params":[0,0,0,0,0,0,0,0],"price":0},
+{"id":3,"atypeId":1,"description":"Drafty, but his.","etypeId":5,"traits":[],"iconIndex":327,"name":"Own Ribs","note":"<OwnBone>","params":[0,0,0,0,0,0,0,0],"price":0},
+{"id":4,"atypeId":1,"description":"Good walking legs. Move: Kick.","etypeId":6,"traits":[{"code":43,"dataId":5,"value":1}],"iconIndex":328,"name":"Own Legs","note":"<OwnBone>","params":[0,0,0,0,0,0,0,0],"price":0},
+{"id":5,"atypeId":1,"description":"Attack +3, Talk -4 (it lisps). Move: Bite, can cause bleeding.","etypeId":2,"traits":[{"code":43,"dataId":6,"value":1}],"iconIndex":320,"name":"Croc Jaw","note":"<Bust: Bones_Battle_CrocJaw>","params":[0,0,3,0,0,0,0,-4],"price":30},
+{"id":6,"atypeId":1,"description":"Speed +2. Fits either arm. Move: Double Slap. Good for climbing.","etypeId":3,"traits":[{"code":43,"dataId":7,"value":1}],"iconIndex":321,"name":"Monkey Arm","note":"<Bust: Bones_Battle_MonkeyArm>\n<BoneField: climb_vines>","params":[0,0,0,0,0,0,2,0],"price":30},
+{"id":7,"atypeId":1,"description":"Speed +4, Defense -1. Move: High Step. Long enough to step over a pit.","etypeId":6,"traits":[{"code":43,"dataId":8,"value":1}],"iconIndex":322,"name":"Heron Legs","note":"<Bust: Bones_Battle_HeronLegs>\n<BoneField: cross_pits>","params":[0,0,0,-1,0,0,4,0],"price":30},
+{"id":8,"atypeId":1,"description":"Defense +5, Speed -3. Move: Brace, guards the whole party. Hard to crack.","etypeId":5,"traits":[{"code":43,"dataId":9,"value":1}],"iconIndex":323,"name":"Golem Ribs","note":"<Bust: Bones_Battle_GolemRibs>\n<BoneSturdy: 50>","params":[0,0,0,5,0,0,-3,0],"price":40},
+{"id":9,"atypeId":1,"description":"Attack +4. Fits either arm. Move: Crown Cleave, hits every enemy.","etypeId":3,"traits":[{"code":43,"dataId":10,"value":1}],"iconIndex":324,"name":"Keeper's Fang","note":"","params":[0,0,4,0,0,0,0,0],"price":80}
+]
