@@ -1,0 +1,14 @@
+[
+null,
+{"id":1,"expanded":false,"name":"01 Museum archive (opening)","order":1,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":2,"expanded":false,"name":"02 Temple steps","order":2,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":3,"expanded":false,"name":"03 Altar of the Crystal Skull","order":3,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":4,"expanded":false,"name":"04 Dig camp","order":4,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":5,"expanded":false,"name":"05 Bones's tent (museum)","order":5,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":6,"expanded":false,"name":"06 Wing 1: Dark hall","order":6,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":7,"expanded":false,"name":"07 Wing 1: Pressure plate","order":7,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":8,"expanded":false,"name":"08 Wing 1: The pit","order":8,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":9,"expanded":false,"name":"09 Wing 1: Ike's hideout","order":9,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":10,"expanded":false,"name":"10 Wing 1: Jawkeeper door","order":10,"parentId":0,"scrollX":0,"scrollY":0},
+{"id":11,"expanded":false,"name":"11 Wing 1: Flooded hall (Jawkeeper)","order":11,"parentId":0,"scrollX":0,"scrollY":0}
+]
