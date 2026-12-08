@@ -271,4 +271,59 @@
       });
     };
   }
+
+  // ---------------------------------------------------------------- talking portraits + readable text
+  // (Brian 2026-12-08: waist-up portrait of the speaker over the dialog box; bigger, bolder text for phones.)
+  const TALK_FONT = 34, TALK_LINE = 46, TALK_WIDTH = 1120;
+  const TALK_PICS = { "Pepper": "Pepper_Battle", "Hollis": "Hollis", "Mother Pell": "MotherPell", "Sweet Lou": "SweetLou",
+                      "Ada": "Twins", "Ike": "Twins", "Professor Quill": "Quill", "Dovie": "Dovie" };
+  const talkPicture = name => {
+    if (name === "Bones") return bustName($gameActors.actor(1));
+    return TALK_PICS[name] || null;
+  };
+  Window_Message.prototype.lineHeight = function() { return TALK_LINE; };
+  const _msgReset = Window_Message.prototype.resetFontSettings;
+  Window_Message.prototype.resetFontSettings = function() {
+    _msgReset.call(this);
+    this.contents.fontSize = TALK_FONT; this.contents.fontBold = true; this.contents.outlineWidth = 5;
+  };
+  const _nameReset = Window_NameBox.prototype.resetFontSettings;
+  Window_NameBox.prototype.resetFontSettings = function() {
+    _nameReset.call(this);
+    this.contents.fontSize = 30; this.contents.fontBold = true; this.contents.outlineWidth = 5;
+  };
+  Window_NameBox.prototype.lineHeight = function() { return 42; };
+  const _choiceReset = Window_ChoiceList.prototype.resetFontSettings;
+  Window_ChoiceList.prototype.resetFontSettings = function() {
+    _choiceReset.call(this);
+    this.contents.fontSize = 30; this.contents.fontBold = true; this.contents.outlineWidth = 5;
+  };
+  Window_ChoiceList.prototype.lineHeight = function() { return 44; };
+  Scene_Message.prototype.messageWindowRect = function() {
+    const ww = Math.min(TALK_WIDTH, Graphics.boxWidth);
+    const wh = 4 * TALK_LINE + $gameSystem.windowPadding() * 2 + 8;
+    return new Rectangle((Graphics.boxWidth - ww) / 2, 0, ww, wh);
+  };
+  const _msgCreateAll = Scene_Message.prototype.createAllWindows;
+  Scene_Message.prototype.createAllWindows = function() {
+    _msgCreateAll.call(this);
+    if (this instanceof Scene_Battle) return;          // battles already show the party's portraits
+    this._talkSprite = new Sprite(); this._talkSprite.visible = false; this._talkName = null;
+    this.addChildAt(this._talkSprite, Math.max(0, this.children.indexOf(this._windowLayer)));
+  };
+  const _msgUpdate = Scene_Message.prototype.update;
+  Scene_Message.prototype.update = function() {
+    _msgUpdate.call(this);
+    const s = this._talkSprite, w = this._messageWindow;
+    if (!s || !w) return;
+    const pic = w.isOpen() && $gameMessage.positionType() === 2 && $gameMessage.background() === 0 ? talkPicture($gameMessage.speakerName()) : null;
+    if (!pic) { if (w.isClosed() || !$gameMessage.isBusy() || $gameMessage.speakerName() === "" ) s.visible = false; return; }
+    if (pic !== this._talkName) { this._talkName = pic; s.bitmap = ImageManager.loadPicture(pic); }
+    const b = s.bitmap; if (!b || !b.isReady()) { s.visible = false; return; }
+    const fh = Math.floor(b.height * 0.6);                 // waist up
+    s.setFrame(0, 0, b.width, fh);
+    const lx = this._windowLayer.x, ly = this._windowLayer.y;
+    s.x = lx + w.x + w.width - b.width - 28; s.y = ly + w.y - fh + 10;
+    s.visible = true;
+  };
 })();
