@@ -15,3 +15,13 @@ drop policy if exists "anyone can send feedback" on public.cattower_feedback;
 create policy "anyone can send feedback" on public.cattower_feedback for insert to anon, authenticated with check (true);
 revoke all on public.cattower_feedback from anon, authenticated;
 grant insert on public.cattower_feedback to anon, authenticated;
+
+-- Daily review: lets Brian's Claude read the answers with a read-only password (only its fingerprint is stored here).
+create or replace function public.cattower_feedback_read(p_key text, p_after bigint default 0)
+returns setof public.cattower_feedback language sql stable security definer set search_path = public as $$
+  select * from cattower_feedback
+  where id > p_after and encode(sha256(convert_to(p_key, 'UTF8')), 'hex') = '5f1c42f5af4598020cbfbf0b507929adcc713dbbd98f245d1d6972793b96ca50'
+  order by id limit 500;
+$$;
+revoke all on function public.cattower_feedback_read(text, bigint) from public;
+grant execute on function public.cattower_feedback_read(text, bigint) to anon, authenticated;
