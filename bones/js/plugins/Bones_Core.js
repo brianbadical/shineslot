@@ -252,4 +252,23 @@
     $gameTroop.members().forEach(giveBack);
     _endBattle.call(this, result);
   };
+
+  // ---- menu portraits: HDLayout asks for drawActorPicture (from the ActorPictures plugin, which is off).
+  // Draw our own battle portrait there instead, so the menu, skill, equip and status screens work.
+  // HDLayout lays the menu out as tall cards (name on top, class and HP at the bottom): one row of four.
+  Window_MenuStatus.prototype.maxCols = function() { return 4; };
+  Window_MenuStatus.prototype.numVisibleRows = function() { return 1; };
+  if (!Window_Base.prototype.drawActorPicture) {
+    Window_Base.prototype.drawActorPicture = function(actor, x, y, width, height) {
+      const name = actor && bustName(actor);
+      if (!name || name === true) return;
+      const bmp = ImageManager.loadPicture(name), win = this, target = this.contents;
+      bmp.addLoadListener(() => {
+        if (win.contents !== target || !bmp.width) return;
+        const s = Math.min(width / bmp.width, height / bmp.height);
+        const dw = Math.floor(bmp.width * s), dh = Math.floor(bmp.height * s);
+        target.blt(bmp, 0, 0, bmp.width, bmp.height, x + Math.floor((width - dw) / 2), y + height - dh, dw, dh);
+      });
+    };
+  }
 })();
