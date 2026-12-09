@@ -415,6 +415,7 @@ function powFx(dt){const p=S.p;if(S.stamp){const s=S.stamp;s.t+=dt;const fx=s.x0
 function tallCheck(){if(!WAVEON)return;const n=S.tower.length,ms=[[5,'Tall tower!'],[8,'Silly tall tower!'],[11,'Ridiculous tower!'],[14,'STUPID tall tower!']];for(const m of ms)if(n>=m[0]&&(S.tallM||0)<m[0]){S.tallM=m[0];S.swat=Math.min(3,(S.swat||0)+1);addFx('banner',0,0,m[1]+' +1 '+POWN());addFx('ring',S.p.x,S.p.y,300,'255,201,74');sfx('merge');}}
 if(WAVEON)document.body.classList.add('wv');
 function wave(){if(!WAVEON||ENDLESS||!S||!S.W||S.W.ph==='b')return null;const w=S.W;return{i:w.i,brk:w.ph==='r',f:Math.min(1,w.sp/w.q)};}
+function diffK(){return WAVEON&&S?1+.03*Math.min(15,S.tower.length-1):1;}
 function WQ(i){return Math.round([90,150,220][i]*(1+.08*YARD.hard));}
 function waveClear(i){const p=S.p;for(const e of S.enemies)if(!e.boss&&!e.elite&&!e.mini&&!e.dead&&!e.flee){e.dead=true;addFx('poof',e.x,e.y,e.r);}
  addFx('banner',0,0,i<2?'Wave '+(i+1)+' cleared! Catch your breath':'Final wave cleared! Boss incoming');sfx('level');addFx('ring',p.x,p.y,260,'255,201,74');
@@ -445,20 +446,20 @@ function eliteWarn(){addFx('danger',0,0);S.shake=.5;for(let k=0;k<3;k++){tone(52
 const CSND={tabby:[760,1100,.05,'triangle',.03],ninja:[2000,900,.05,'square',.018],siamese:[2600,1700,.13,'sawtooth',.014],persian:[320,190,.16,'sine',.045],kitten:[1150,1600,.05,'sine',.03],blackcat:[500,250,.12,'triangle',.03]},CSL={};
 function catSnd(t){const s=CSND[t];if(!s||!AC)return;const n=AC.currentTime;if(n-(CSL[t]||0)<.14)return;CSL[t]=n;tone(s[0],s[1],s[2],s[3],s[4]);}
 function spawning(dt){
- if(ENDLESS){const bn=Math.floor(S.t/YARD.len);if(bn>(S.bossN||0)&&!S.boss){S.bossN=bn;S.bossSpawned=true;S.boss=spawnPest(YARD.boss,(1.05+.12*YARD.hard)*(ENDLESS?1+.7*(S.bossN-1):1));S.boss.stun=1.9;{const an=Math.random()*6.283;S.boss.x=S.p.x+Math.cos(an)*330;S.boss.y=S.p.y+Math.sin(an)*330;S.boss.intro=1.9;for(const e of S.enemies)if(!e.boss&&dist2(e.x,e.y,S.boss.x,S.boss.y)<150*150){const a2=Math.atan2(e.y-S.boss.y,e.x-S.boss.x);e.x+=Math.cos(a2)*120;e.y+=Math.sin(a2)*120;}}addFx('bossin',0,0,PESTS[YARD.boss].name);sfx('boss');MUS.boost=1.14;playMusic('boss');}}
- else if(WAVEON?(S.W&&S.W.ph==='b'):S.t>=YARD.len){if(!S.bossSpawned){S.bossN=1;S.bossSpawned=true;S.boss=spawnPest(YARD.boss,(1.05+.12*YARD.hard)*(ENDLESS?1+.7*(S.bossN-1):1));S.boss.stun=1.9;{const an=Math.random()*6.283;S.boss.x=S.p.x+Math.cos(an)*330;S.boss.y=S.p.y+Math.sin(an)*330;S.boss.intro=1.9;for(const e of S.enemies)if(!e.boss&&dist2(e.x,e.y,S.boss.x,S.boss.y)<150*150){const a2=Math.atan2(e.y-S.boss.y,e.x-S.boss.x);e.x+=Math.cos(a2)*120;e.y+=Math.sin(a2)*120;}}addFx('bossin',0,0,PESTS[YARD.boss].name);sfx('boss');MUS.boost=1.14;playMusic('boss');}return;}
+ if(ENDLESS){const bn=Math.floor(S.t/YARD.len);if(bn>(S.bossN||0)&&!S.boss){S.bossN=bn;S.bossSpawned=true;S.boss=spawnPest(YARD.boss,(1.05+.12*YARD.hard)*(ENDLESS?1+.7*(S.bossN-1):1)*(WAVEON?1+.15*Math.min(15,S.tower.length-1):1));S.boss.stun=1.9;{const an=Math.random()*6.283;S.boss.x=S.p.x+Math.cos(an)*330;S.boss.y=S.p.y+Math.sin(an)*330;S.boss.intro=1.9;for(const e of S.enemies)if(!e.boss&&dist2(e.x,e.y,S.boss.x,S.boss.y)<150*150){const a2=Math.atan2(e.y-S.boss.y,e.x-S.boss.x);e.x+=Math.cos(a2)*120;e.y+=Math.sin(a2)*120;}}addFx('bossin',0,0,PESTS[YARD.boss].name);sfx('boss');MUS.boost=1.14;playMusic('boss');}}
+ else if(WAVEON?(S.W&&S.W.ph==='b'):S.t>=YARD.len){if(!S.bossSpawned){S.bossN=1;S.bossSpawned=true;S.boss=spawnPest(YARD.boss,(1.05+.12*YARD.hard)*(ENDLESS?1+.7*(S.bossN-1):1)*(WAVEON?1+.15*Math.min(15,S.tower.length-1):1));S.boss.stun=1.9;{const an=Math.random()*6.283;S.boss.x=S.p.x+Math.cos(an)*330;S.boss.y=S.p.y+Math.sin(an)*330;S.boss.intro=1.9;for(const e of S.enemies)if(!e.boss&&dist2(e.x,e.y,S.boss.x,S.boss.y)<150*150){const a2=Math.atan2(e.y-S.boss.y,e.x-S.boss.x);e.x+=Math.cos(a2)*120;e.y+=Math.sin(a2)*120;}}addFx('bossin',0,0,PESTS[YARD.boss].name);sfx('boss');MUS.boost=1.14;playMusic('boss');}return;}
  tallCheck();const wv=null;
  if(WAVEON){const w=S.W||(S.W={i:0,sp:0,q:WQ(0),ph:'f',rt:0,lt:0,tr:5});if(S.swat==null){S.swat=1;addFx('banner',0,0,'Wave 1 of 3');}
-  if(w.ph==='r'){w.rt-=dt;if(w.rt<=0){w.i++;if(w.i>2){w.ph='b';}else{w.ph='f';w.sp=0;w.q=WQ(w.i);w.lt=0;w.el=0;w.fm=0;addFx('banner',0,0,w.i===2?'Final wave!':'Wave '+(w.i+1)+' of 3');sfx('boss');}}return;}
+  if(w.ph==='r'){w.rt-=dt;if(w.rt<=0){w.i++;if(w.i>2){w.ph='b';}else{w.ph='f';w.sp=0;S.dk=diffK();w.q=Math.round(WQ(w.i)*(1+.67*(S.dk-1)));w.lt=0;w.el=0;w.fm=0;addFx('banner',0,0,w.i===2?'Final wave!':'Wave '+(w.i+1)+' of 3');sfx('boss');}}return;}
   const vt=(w.i+Math.min(1,w.sp/w.q))*140,hd=YARD.hard;
   if((w.tr-=dt)<=0){w.tr=rand(6,9);const a=Math.random()*6.283,d=rand(190,300),o={x:S.p.x+Math.cos(a)*d,y:S.p.y+Math.sin(a)*d};pushOut(o,14,10,0);S.drops.push({x:o.x,y:o.y,kind:'fish',v:Math.max(6,Math.round(S.need*.22)),born:S.t-109,treat:1});addFx('ring',o.x,o.y,60,'255,201,74');addFx('text',o.x,o.y-34,'Big fish!');}
   if(w.sp>=w.q){w.lt+=dt;const left=S.enemies.some(e=>!e.dead&&!e.boss&&!e.flee);if(!left||w.lt>30){waveClear(w.i);w.ph='r';w.rt=10;}return;}
   if(!w.fm&&w.sp>=w.q*.3){w.fm=1;fatMouse(vt);}
-  if(!w.el&&w.sp>=w.q*.5){w.el=1;const pl=(YARD.waves.filter(x=>vt>=x[0]).pop()||YARD.waves[0])[1],m=spawnPest(pl[Math.floor(Math.random()*pl.length)],9*(1+vt/230)*(1+.08*hd));m.w*=1.55;m.r*=1.45;m.sp*=.85;m.xp=8;m.elite=true;eliteWarn();
+  if(!w.el&&w.sp>=w.q*.5){w.el=1;const pl=(YARD.waves.filter(x=>vt>=x[0]).pop()||YARD.waves[0])[1],m=spawnPest(pl[Math.floor(Math.random()*pl.length)],9*(1+vt/230)*(1+.08*hd)*(S.dk||1));m.w*=1.55;m.r*=1.45;m.sp*=.85;m.xp=8;m.elite=true;eliteWarn();
    if(w.i===1&&hd>0){let big=YARD.waves[YARD.waves.length-1][1][0];const m2=spawnPest(big,14*(1+vt/230));m2.w*=2.2;m2.r*=2;m2.xp=15;m2.mini=true;}}
   if(!S.opened){S.opened=1;const t0=YARD.waves[0][1];for(let k=0;k<3;k++)spawnPest(t0[k%t0.length],1+.08*hd);w.sp+=3;}
-  const f=w.sp/w.q;S.spawnAcc+=(.66+vt/140)*(1+.11*hd)*(300/YARD.len)**.35*(.8+.45*f)*(w.i===0?.9:1)*dt;
-  let pool=YARD.waves[0][1];for(const x of YARD.waves)if(vt>=x[0])pool=x[1];const scale=(1+vt/300)*(1+.16*hd);
+  const f=w.sp/w.q;S.spawnAcc+=(.66+vt/140)*(1+.11*hd)*(300/YARD.len)**.35*(.8+.45*f)*(w.i===0?.9:1)*(1+.67*((S.dk||1)-1))*dt;
+  let pool=YARD.waves[0][1];for(const x of YARD.waves)if(vt>=x[0])pool=x[1];const scale=(1+vt/300)*(1+.16*hd)*(S.dk||1);
   while(S.spawnAcc>=1&&w.sp<w.q){S.spawnAcc--;if(S.enemies.length>240)break;const t=pool[Math.floor(Math.random()*pool.length)];spawnPest(t,scale);w.sp++;if(t==='ants'){spawnPest(t,scale);spawnPest(t,scale);w.sp+=2;}}
   return;}
  if(S.t>(S.eliteT||(S.eliteT=45))&&!(S.boss&&!ENDLESS)){S.eliteT=S.t+rand(55,80);const pl=(YARD.waves.filter(w=>S.t>=w[0]).pop()||YARD.waves[0])[1],m=spawnPest(pl[Math.floor(Math.random()*pl.length)],9*(1+S.t/230)*(1+.08*YARD.hard));m.w*=1.55;m.r*=1.45;m.sp*=.85;m.xp=8;m.elite=true;eliteWarn();}
@@ -702,7 +703,7 @@ function showGoals(){const st=SV.st,n=ACH.filter(a=>SV.ach[a.id]).length;$('goal
 const BONE=()=>`<img class="bi" src="${SPR.bone}" alt=""> ${SV.bones}`;
 function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidden=true;$('title').hidden=false;$('boneTag').innerHTML=BONE();}
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;
-const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v59'};
+const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v60'};
 function fbPost(row){return fetch(FB.url,{method:'POST',headers:{'content-type':'application/json',apikey:FB.key,authorization:'Bearer '+FB.key,prefer:'return=minimal'},body:JSON.stringify(row)}).then(r=>{if(!r.ok)throw 0;});}
 function fbFlush(){const q=store.get('fbq',[]);if(!q.length)return;fbPost(q[0]).then(()=>{store.set('fbq',store.get('fbq',[]).slice(1));fbFlush();}).catch(()=>{});}
 function fbDraw(){[...$('fbStars').children].forEach((b,i)=>b.classList.toggle('on',i<FB.stars));[...$('fbDiff').children].forEach(b=>b.classList.toggle('on',b.dataset.d===FB.diff));$('fbSend').disabled=!FB.stars;}
