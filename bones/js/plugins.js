@@ -10,7 +10,7 @@ var $plugins =
 {"name":"Bones_BoneSwap","status":true,"description":"Bone Swap: bone slots, cracking/breaking, field checks.","parameters":{"crackThreshold":"20","crackChance":"25","crackedStateId":"0"}},
 {"name":"Bones_Supplies","status":true,"description":"Supplies and nights: torch oil, darkness.","parameters":{"oilVar":"11","oilMax":"100","stepsPerOil":"8","nightVar":"12","lastNight":"5","finalCommonEvent":"2","darkEncounterBoost":"2.5"}},
 {"name":"Bones_Talk","status":true,"description":"Talk: a battle command that can end a fight with words.","parameters":{"talkStatParam":"7","guardianSwitch":"0","friendVar":"13"}},
-{"name":"Bones_Monocle","status":true,"description":"Monocle: stone world / spirit world.","parameters":{"unlockedSwitch":"21","activeSwitch":"22","key":"pageup","toggleSe":"Flash2"}},
+{"name":"Bones_Monocle","status":true,"description":"Monocle: stone world / spirit world.","parameters":{"unlockedSwitch":"21","activeSwitch":"22","key":"pageup","toggleSe":"Bones_Ting"}},
 {"name":"Bones_Museum","status":true,"description":"Bones's Museum: collectibles and trophies.","parameters":{"perkSlots":"3","countVar":"14"}},
 {"name":"Bones_Core","status":true,"description":"Bones Core: bone slots, painted-room walls, portraits, HUD, drops, boss bone theft.","parameters":{"hudSwitch":"5","oilVar":"11","nightVar":"12","lastNight":"5","foodItem":"1"}}
 ];

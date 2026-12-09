@@ -133,6 +133,7 @@
     const res = target.damageBone();
     if (res) {
       const word = res.result === "cracked" ? "cracked!" : "BROKE!";
+      AudioManager.playSe({ name: "Bones_Crack", volume: 90, pitch: res.result === "cracked" ? 100 : 80, pan: 0 });
       BattleManager._logWindow?.push("addText", `${target.name()}'s ${res.bone.name} ${word}`);
     }
   };
