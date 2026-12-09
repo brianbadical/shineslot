@@ -614,9 +614,17 @@ function draw(){
  // player box + tower
  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y+18,34,10,0,0,7);ctx.fill();
  const blink=p.inv>0&&Math.floor(p.inv*12)%2;
+ const boxUp=(front,boat,w,hh,mv)=>{const U=SV.up||{},X=f=>-w/2+f*w,Y=f=>-hh/2+f*hh,di=(n,fx,fy,s,r,fl)=>{const im=IMG[n];if(!im||!im.complete)return;const ww=s*w,h2=ww*im.height/im.width;ctx.save();ctx.translate(X(fx),Y(fy));if(r)ctx.rotate(r);if(fl)ctx.scale(-1,1);ctx.drawImage(im,-ww/2,-h2/2,ww,h2);ctx.restore();};
+  if(!front){if(U.net)di('bx_net',-.02,.1,.42,-.5);if(!S.paused)S.wr=(S.wr||0)+mv*.22+((U.speed||0)>=5?.12:0);return;}
+  const tl=Math.min(4,(U.tape||0)+(S.tape||0)),T=[['bx_tape',.28,.5,.2,.5],['bx_tapex',.8,.5,.15,0],['bx_tape',.6,.34,.24,-.32],['bx_tape',.74,.74,.14,1.1]];for(let q=0;q<tl;q++)di(T[q][0],T[q][1],T[q][2]+(boat?-.06:0),T[q][3],T[q][4]);
+  const wl=Math.min(5,U.speed||0);if(wl&&!boat){const P=WPOS[SV.skin]||WPOS.box;P.forEach((q,i)=>{if(i===0){ctx.save();ctx.beginPath();ctx.rect(X(q[0]-q[2]),Y(-1),q[2]*1.12*w,hh*4);ctx.clip();}di('wheel_'+wl,q[0],q[1],q[2],S.wr||0);if(i===0)ctx.restore();});}
+  if(U.heart)di('bx_plate',.29,.68+(boat?-.08:0),.16,.12);
+  if(U.magnet)di('bx_magnet',1.04,.4,.3,.25);
+  if(U.bank)di('bx_jar',-.06,.52,.24,-.12);};
+ const WPOS={box:[[.127,.72,.19],[.455,.86,.25],[.85,.76,.24]],box1:[[.136,.72,.19],[.464,.865,.25],[.855,.755,.24]],box2:[[.1,.645,.2],[.42,.83,.24],[.83,.7,.22]],box3:[[.18,.72,.17],[.485,.855,.23],[.83,.74,.21]],box4:[[.1,.69,.19],[.42,.85,.25],[.83,.75,.24]],box5:[[.1,.72,.19],[.395,.86,.25],[.855,.76,.24]]};
  const drawBox=front=>{const boat=WAVEON&&YARD.id==='bath'&&IMG.boat&&IMG.boat.complete,im=boat?IMG.boat:IMG[SV.skin]||IMG.box;if(!im||!im.complete)return;const mv=Math.hypot(p.vx,p.vy)/p.speed,bb=Math.sin(S.t*16)*mv,w=boat?80:70,hh=boat?w*263/300:w*im.height/im.width,by=boat?.15:0;ctx.save();ctx.translate(p.x,p.y-4-Math.abs(bb)*2+(boat?Math.sin(S.t*2.2)*1.5:0));ctx.rotate(.04*bb);ctx.scale(1+.03*bb,1-.03*bb);if(blink)ctx.globalAlpha=.5;
-  if(front){const X=f=>-w/2+f*w,Y=f=>-hh/2+f*hh;ctx.beginPath();ctx.moveTo(X(-.1),Y(.17+by));ctx.lineTo(X(.16),Y(.17+by));ctx.lineTo(X(.40),Y(.35+by));ctx.lineTo(X(.92),Y(.18+by));ctx.lineTo(X(1.1),Y(.18+by));ctx.lineTo(X(1.1),Y(1.1));ctx.lineTo(X(-.1),Y(1.1));ctx.closePath();ctx.clip();}
-  if(boat){const k=w/300;if(!front){ctx.save();ctx.scale(-1,1);ctx.drawImage(im,40,0,180,112,30-45*k*1.15,-hh/2-90*k*1.15-4,180*k*1.15,112*k*1.15);ctx.restore();}ctx.drawImage(im,0,96,300,257,-w/2,-hh/2+6*k,w,257*k);}else ctx.drawImage(im,-w/2,-hh/2,w,hh);ctx.restore();};
+  if(front){const X=f=>-w/2+f*w,Y=f=>-hh/2+f*hh;ctx.beginPath();ctx.moveTo(X(-.4),Y(.17+by));ctx.lineTo(X(.16),Y(.17+by));ctx.lineTo(X(.40),Y(.35+by));ctx.lineTo(X(.92),Y(.18+by));ctx.lineTo(X(1.4),Y(.18+by));ctx.lineTo(X(1.4),Y(1.3));ctx.lineTo(X(-.4),Y(1.3));ctx.closePath();ctx.clip();}
+  if(boat){const k=w/300;if(!front){ctx.save();ctx.scale(-1,1);ctx.drawImage(im,40,0,180,112,30-45*k*1.15,-hh/2-90*k*1.15-4,180*k*1.15,112*k*1.15);ctx.restore();}ctx.drawImage(im,0,96,300,257,-w/2,-hh/2+6*k,w,257*k);}else ctx.drawImage(im,-w/2,-hh/2,w,hh);boxUp(front,boat,w,hh,mv);ctx.restore();};
  drawBox(false);
  ctx.save();ctx.translate(p.x,p.y-12);const LN=Math.min(1,Math.abs(S.theta)/THETA_MAX),GR=HITW?clamp(((S.wob||0)-.5)/.4,0,1):WAVEON?clamp((LN-.45)/.45,0,1):0;if(!WAVEON)ctx.rotate(S.theta);
  let h=8;for(let i=0;i<S.tower.length;i++){const c=S.tower[i],ch=CATS[c.type].h;h+=ch/2;{const pop=Math.max(0,c.pop||0)+(c.puff||0)*.45,br=Math.sin(S.t*3.2+i*1.3);const q=WAVEON?chain(i):null,cx=q?q.x+GR*(Math.random()-.5)*2.4:0,cy=q?q.y+GR*.12*ch:-h,gq=GR*(.5+.5*i/Math.max(1,S.tower.length-1));const ak=Math.sin(Math.min(1,(c.atk||0)/.24)*Math.PI),AM=ATKM[c.type]||0,ang=(c.aa||0)-(WAVEON?0:S.theta),lx=cx+Math.cos(ang)*AM*ak,ly=cy+Math.sin(ang)*AM*ak*.6-(c.type==='lucky'||c.type==='kitten'?6*ak:0),arot=c.type==='ninja'&&c.atk>0?(1-c.atk/.24)*6.283:(AM<0?-.12*ak*(p.vx<-5?-1:1):.1*ak*Math.sign(Math.cos(ang)||1));c._x=cx;c._y=cy;{const f0=c.fc||0,ft=i===0?0:gq>.62?2:gq>.2?1:0;if(ft>f0||(ft<f0&&S.t-(c.fcT||0)>.7&&gq<(f0===2?.5:.1))){c.fc=ft;c.fcT=S.t;}}drawImg(WAVEON&&c.fc&&c.tier===1&&IMG[c.type+'_w']?c.type+(c.fc===2?'_p':'_w'):catImg(c),lx,ly,(c.type==='chonk'||c.type==='mainecoon'?60:c.type==='kitten'?42:50),p.vx<-5,blink?.5:null,1+pop*1.2-.02*br+.1*gq,1+pop*1.4+.035*br-.13*gq,pop*(i%2?-1.5:1.5)+(q?q.a:0)+arot);}
@@ -694,7 +702,7 @@ function showGoals(){const st=SV.st,n=ACH.filter(a=>SV.ach[a.id]).length;$('goal
 const BONE=()=>`<img class="bi" src="${SPR.bone}" alt=""> ${SV.bones}`;
 function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidden=true;$('title').hidden=false;$('boneTag').innerHTML=BONE();}
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;
-const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v58'};
+const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v59'};
 function fbPost(row){return fetch(FB.url,{method:'POST',headers:{'content-type':'application/json',apikey:FB.key,authorization:'Bearer '+FB.key,prefer:'return=minimal'},body:JSON.stringify(row)}).then(r=>{if(!r.ok)throw 0;});}
 function fbFlush(){const q=store.get('fbq',[]);if(!q.length)return;fbPost(q[0]).then(()=>{store.set('fbq',store.get('fbq',[]).slice(1));fbFlush();}).catch(()=>{});}
 function fbDraw(){[...$('fbStars').children].forEach((b,i)=>b.classList.toggle('on',i<FB.stars));[...$('fbDiff').children].forEach(b=>b.classList.toggle('on',b.dataset.d===FB.diff));$('fbSend').disabled=!FB.stars;}
@@ -734,7 +742,7 @@ function frame(now){let dt=(now-last)/1000;last=now;if(!(dt>0))dt=1/60;dt=Math.m
  if(!S.paused&&!S.over){const steps=SPEED>1?SPEED:(FASTOK&&OPT.fast?2:1);for(let i=0;i<steps&&!S.paused&&!S.over;i++)update(dt);}
  gpMenu(now);draw();requestAnimationFrame(frame);}
 reset();requestAnimationFrame(frame);
-window.__cts={aud:()=>({rm:RM.name,want:RM.want,real:MUS.real,sb:Object.keys(SBUF),loops:Object.keys(MBUF),st:AC&&AC.state}),get S(){return S;},sprAt,start,update,applyCard,setYard:i=>{YARD=YARDS[i];}};
+window.__cts={aud:()=>({rm:RM.name,want:RM.want,real:MUS.real,sb:Object.keys(SBUF),loops:Object.keys(MBUF),st:AC&&AC.state}),get S(){return S;},get SV(){return SV;},sprAt,start,update,applyCard,setYard:i=>{YARD=YARDS[i];}};
 })();
 </script>
 </body>
