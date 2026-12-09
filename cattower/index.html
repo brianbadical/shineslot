@@ -59,7 +59,7 @@ body.wv #hearts{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 96px
 @keyframes cardIn{from{transform:translateY(26px) scale(.9);opacity:0}}
 .card:hover,.card:focus{transform:translateY(-4px);outline:3px solid var(--gold)}.card:active{transform:translateY(2px)}
 .card em{position:absolute;left:0;right:0;top:0;padding:5px 0 4px;text-align:center;color:#fff;background:#6b5a3c;letter-spacing:.14em}
-.card.k-add em{background:#3f9a3a}.card.k-lvl em{background:#2f7fd0}.card.k-merge em{background:linear-gradient(90deg,#e08a00,#ffc94a,#e08a00);color:#2a1d10}.card.k-perk em{background:#8a4fc4}
+.card.k-add em{background:#3f9a3a}.k-add.rare em{background:linear-gradient(90deg,#b8860b,#f0b429,#b8860b);color:#2a1d10}.k-add.rare{border-color:#b8860b}.card.k-lvl em{background:#2f7fd0}.card.k-merge em{background:linear-gradient(90deg,#e08a00,#ffc94a,#e08a00);color:#2a1d10}.card.k-perk em{background:#8a4fc4}
 .card.k-merge{background:linear-gradient(180deg,#fff3c4,#ffe08a);box-shadow:0 6px 0 #2a1d10,0 0 22px rgba(255,201,74,.75)}
 #cards .card div{display:flex;flex-direction:column;gap:4px}#yardList.map{display:block;width:340px;max-width:92vw;max-height:66vh;overflow:auto;padding:0;border-radius:16px;border:4px solid #fff6e0;background:linear-gradient(#8fc7d6,#a67c52 28%,#c9b48a 48%,#5a7d34 70%,#4f8a3a)}.mapin{position:relative;width:340px;background-size:100% 100%}.mapin svg{position:absolute;left:0;top:0}.yard.node{position:absolute;width:74px;height:74px;border-radius:50%;padding:0;display:block;gap:0;border:4px solid #fff6e0;background-color:#fff6e0;background-size:120px;background-position:center;box-shadow:0 5px 0 #0005;transform:translate(-50%,-50%)}.yard.node img{width:54px;height:54px;margin:6px auto 0;display:block;filter:drop-shadow(0 2px 0 #0006)}.yard.node b{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;background:#2a1d10dd;color:#fff6e0;border-radius:8px;padding:2px 8px;margin-top:5px}.yard.node[disabled]{opacity:.8}.yard.node.cur{border-color:var(--gold);animation:ncur .6s infinite alternate}@keyframes ncur{to{box-shadow:0 0 0 9px #ffc94a77,0 5px 0 #0005}}.mapin .nend{position:absolute;padding:4px 8px;font-size:11px;line-height:1.15;min-width:0}.mapin .nend small{display:block;font:700 10px monospace}.mapcat{position:absolute;width:40px;animation:mcb .5s infinite alternate}@keyframes mcb{to{transform:translateY(-6px)}}.yrow{display:flex;gap:6px;align-items:stretch}.yrow .btn.sm{padding:6px 10px;font-size:13px;line-height:1.2;min-width:74px}.yrow .btn.sm small{display:block;font:700 11px monospace;opacity:.8}
 .card.k-merge:after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);animation:shine 1.8s ease-in-out infinite}
@@ -290,7 +290,7 @@ function statHtml(t,lvl,nl){const A=catStat(t,lvl);if(!A)return'<span class="st"
 function cardPool(){
  const out=[],n=S.tower.length+S.fallen.length;
  for(const t of S.roster){
-  if(n<MAXC&&S.tower.filter(c=>c.type===t).length+S.fallen.filter(f=>f.c.type===t).length<TYC)out.push({kind:'add',type:t,title:'Add '+CATS[t].name,desc:CATS[t].desc+(WAVEON?' Taller tower: every cat hits 6% harder.':''),img:t,tag:RARE[t]?'RARE CAT':'NEW CAT',wt:RARE[t]?.45:1});
+  if(n<MAXC&&S.tower.filter(c=>c.type===t).length+S.fallen.filter(f=>f.c.type===t).length<TYC)out.push({kind:'add',type:t,title:'Add '+CATS[t].name,desc:CATS[t].desc+(WAVEON?' Taller tower: every cat hits 6% harder.':''),img:t,tag:RARE[t]?'★ NEW CAT · RARE ★':'NEW CAT · COMMON',rare:RARE[t]?1:0,wt:RARE[t]?.45:1});
   const have=S.tower.filter(c=>c.type===t);
   if(have.length&&have.some(c=>c.lvl<5))out.push({kind:'lvl',type:t,title:CATS[t].name+' +1',desc:t==='lucky'?'Pulls fish from farther, more double hits.':'More damage, attacks faster.',img:catImg(have.filter(x=>x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0]),tag:'UPGRADE'});
  }
@@ -328,7 +328,7 @@ function showLevelUp(){
   if(c.kind==='evo')return`<span class="viz"><i><img src="${SPR[catImg(c.ref)]}" alt="">${stars(c.ref.lvl-1)}</i><u>→</u><i class="res"><img src="${SPR[c.img]}" alt="">${stars(c.ref.lvl-1)}</i></span>`;
   if(c.kind==='lvl'){const t=S.tower.filter(x=>x.type===c.type&&x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0];if(!t)return'';return`<span class="viz"><i>${stars(t.lvl-1)}</i><u>→</u><i class="res">${stars(t.lvl)}</i></span>`+statHtml(c.type,t.lvl,t.lvl+1);}if(c.kind==='add')return statHtml(c.type,1);return'';};
  const PC=pickCards();$('levelup').querySelector('p').textContent=(S.trNow&&S.trHint)||'Pick one (or press 1, 2, 3)';
- for(const c of PC){const b=document.createElement('button');b.className='card k-'+(c.kind==='evo'?'merge':c.kind==='add'||c.kind==='merge'||c.kind==='lvl'?c.kind:'perk');
+ for(const c of PC){const b=document.createElement('button');b.className='card k-'+(c.kind==='evo'?'merge':c.kind==='add'||c.kind==='merge'||c.kind==='lvl'?c.kind:'perk')+(c.rare?' rare':'');
   b.innerHTML=`<img src="${SPR[c.img]}" alt=""><div><em>${c.tag}</em><strong>${c.title}</strong><span>${c.desc}</span>${cardViz(c)}</div><kbd>${box.children.length+1}</kbd>`;
   b.onclick=()=>{if(!TEST&&performance.now()-CARDT<600)return;applyCard(c);S.pendingLevels--;if(S.pendingLevels>0)showLevelUp();else{$('levelup').hidden=true;S.paused=false;}updateHUD();};
   box.appendChild(b);}
@@ -713,7 +713,7 @@ function showGoals(){const st=SV.st,n=ACH.filter(a=>SV.ach[a.id]).length;$('goal
 const BONE=()=>`<img class="bi" src="${SPR.bone}" alt=""> ${SV.bones}`;
 function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidden=true;$('title').hidden=false;$('boneTag').innerHTML=BONE();}
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;
-const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v65'};
+const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v66'};
 function fbPost(row){return fetch(FB.url,{method:'POST',headers:{'content-type':'application/json',apikey:FB.key,authorization:'Bearer '+FB.key,prefer:'return=minimal'},body:JSON.stringify(row)}).then(r=>{if(!r.ok)throw 0;});}
 function fbFlush(){const q=store.get('fbq',[]);if(!q.length)return;fbPost(q[0]).then(()=>{store.set('fbq',store.get('fbq',[]).slice(1));fbFlush();}).catch(()=>{});}
 function fbDraw(){[...$('fbStars').children].forEach((b,i)=>b.classList.toggle('on',i<FB.stars));[...$('fbDiff').children].forEach(b=>b.classList.toggle('on',b.dataset.d===FB.diff));$('fbSend').disabled=!FB.stars;}
