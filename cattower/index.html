@@ -68,7 +68,7 @@ body.wv #hearts{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 96px
 .card kbd{position:absolute;right:6px;bottom:5px;font:700 11px monospace;background:#2a1d10;color:#fff6e0;border-radius:5px;padding:2px 6px;opacity:.7}
 @media (max-width:640px){.card{padding:26px 10px 10px}.card kbd{display:none}}
 .yard,.list>*{border:2px solid #2a1d10}
-.viz{display:flex!important;flex-direction:row!important;align-items:flex-end;gap:5px;margin-top:5px;font:700 11px monospace;color:#8a5a00}.viz i{display:flex;flex-direction:column;align-items:center;font-style:normal;line-height:1.1}.viz img{width:26px;height:26px;object-fit:contain}.viz u{text-decoration:none;align-self:center;font-size:14px;color:#5a4630}.viz s{text-decoration:none;opacity:.55;font-weight:400}.viz .res{background:#ffe39a;border-radius:6px;padding:2px 5px;color:#7a4a00}
+.st{display:flex!important;flex-direction:column!important;gap:2px!important;margin-top:5px;width:100%}.st b{display:flex;align-items:center;gap:2px;font:700 10px monospace;color:#5a4630;white-space:nowrap}.st b>i{font-style:normal;width:46px;text-align:left;letter-spacing:.04em}.st u{text-decoration:none;width:13px;height:13px;display:inline-block}.st svg{width:13px;height:13px;fill:#dccba6;display:block}.st u.on svg{fill:#c8641e}.st u.nw svg{fill:#3fae3a}.st q{quotes:none;margin-left:4px;color:#7a6a50;font-weight:400}.st q var{color:#2c8a28;font:700 10px monospace}.st .hp{white-space:normal;color:#8a5a00}.viz{display:flex!important;flex-direction:row!important;align-items:flex-end;gap:5px;margin-top:5px;font:700 11px monospace;color:#8a5a00}.viz i{display:flex;flex-direction:column;align-items:center;font-style:normal;line-height:1.1}.viz img{width:26px;height:26px;object-fit:contain}.viz u{text-decoration:none;align-self:center;font-size:14px;color:#5a4630}.viz s{text-decoration:none;opacity:.55;font-weight:400}.viz .res{background:#ffe39a;border-radius:6px;padding:2px 5px;color:#7a4a00}
 .screen>*,#hud,#lean,#fast,#pause,#bossbar{zoom:var(--ui,1)}
 </style>
 </head>
@@ -281,10 +281,15 @@ function topple(){
  S.theta*=.45;S.omega*=.3;S.topples=(S.topples||0)+1;sfx('topple');S.shake=.2;addFx('text',pos.x,pos.y,'Whoa!');
 }
 // ---------- cards ----------
+const SRNG={calico:70,bumble:112},RARE={chonk:1,mainecoon:1,sphynx:1,blackcat:1,lucky:1};
+function catStat(t,lvl){const d=CATS[t];if(t==='lucky')return null;const a=d.dmg*(1+.25*(lvl-1)),s=1/(d.cd*Math.pow(.9,lvl-1)),r=(SRNG[t]||d.range)+(t==='bumble'?10*(lvl-1):0),pw=(v,T)=>1+T.filter(x=>v>=x).length;return{a,s,r,pa:pw(a,[9,13,17,23]),ps:pw(s,[.7,1.1,1.5,2.5]),pr:pw(r,[100,150,200,250])};}
+const PAWS='<svg viewBox="0 0 20 20"><ellipse cx="10" cy="13.4" rx="5.2" ry="4.3"/><ellipse cx="3.6" cy="8.6" rx="2.1" ry="2.7"/><ellipse cx="7.7" cy="4.6" rx="2.1" ry="2.8"/><ellipse cx="12.3" cy="4.6" rx="2.1" ry="2.8"/><ellipse cx="16.4" cy="8.6" rx="2.1" ry="2.7"/></svg>';
+function statHtml(t,lvl,nl){const A=catStat(t,lvl);if(!A)return'<span class="st"><b class="hp">HELPER CAT: fish and lucky hits, not damage</b></span>';const B=nl?catStat(t,nl):null,row=(nm,p,q,v,w)=>{let h='<b><i>'+nm+'</i>';for(let k=1;k<=5;k++)h+='<u class="'+(k<=p?'on':q&&k<=q?'nw':'')+'">'+PAWS+'</u>';return h+'<q>'+(w&&w!==v?'<var>'+w+'</var>':v)+'</q></b>';},f=x=>x>=4.9?'nonstop':x.toFixed(1)+'/s';
+ return'<span class="st">'+row('ATTACK',A.pa,B&&B.pa,Math.round(A.a),B&&Math.round(B.a))+row('SPEED',A.ps,B&&B.ps,f(A.s),B&&f(B.s))+row('RANGE',A.pr,B&&B.pr,A.r<=112?'close':A.r>=240?'far':'mid',B&&(B.r<=112?'close':B.r>=240?'far':'mid'))+'</span>';}
 function cardPool(){
  const out=[],n=S.tower.length+S.fallen.length;
  for(const t of S.roster){
-  if(n<MAXC&&S.tower.filter(c=>c.type===t).length+S.fallen.filter(f=>f.c.type===t).length<TYC)out.push({kind:'add',type:t,title:'Add '+CATS[t].name,desc:CATS[t].desc+(WAVEON?' Taller tower: every cat hits 6% harder.':''),img:t,tag:'NEW CAT'});
+  if(n<MAXC&&S.tower.filter(c=>c.type===t).length+S.fallen.filter(f=>f.c.type===t).length<TYC)out.push({kind:'add',type:t,title:'Add '+CATS[t].name,desc:CATS[t].desc+(WAVEON?' Taller tower: every cat hits 6% harder.':''),img:t,tag:RARE[t]?'RARE CAT':'NEW CAT',wt:RARE[t]?.45:1});
   const have=S.tower.filter(c=>c.type===t);
   if(have.length&&have.some(c=>c.lvl<5))out.push({kind:'lvl',type:t,title:CATS[t].name+' +1',desc:t==='lucky'?'Pulls fish from farther, more double hits.':'More damage, attacks faster.',img:catImg(have.filter(x=>x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0]),tag:'UPGRADE'});
  }
@@ -299,7 +304,7 @@ function evoPool(){const out=[];for(const x of S.tower)if(x.tier===1&&x.lvl>=2){
 function pickCards(){if(S.trNow){const ev=evoPool();if(ev.length){const refs=[...new Set(ev.map(c=>c.ref))].sort((a,b)=>b.lvl-a.lvl+Math.random()-.5),pick=ev.filter(c=>c.ref===refs[0]);if(refs[1]){const o=ev.filter(c=>c.ref===refs[1]);pick.push(o[Math.floor(Math.random()*2)]);}else pick.push({kind:'bones',title:'Bone Stash',desc:'Take 10 fish bones for the Cat Shop.',img:'i_jar',tag:'PERK'});S.trHint='Pick a cat to transform';return pick;}S.trHint='No cat has a star yet, so here are normal cards. Star a cat to transform it next time.';}
  const pool=cardPool();const pick=[];if(S.trNow){const l=pool.filter(c=>c.kind==='lvl');if(l.length){const c=l[Math.floor(Math.random()*l.length)];pick.push(c);pool.splice(pool.indexOf(c),1);}}
  const merges=pool.filter(c=>c.kind==='merge');if(merges.length){const t=merges[Math.floor(Math.random()*merges.length)].type;for(const m of merges.filter(m=>m.type===t)){pick.push(m);pool.splice(pool.indexOf(m),1);}}
- while(pick.length<3&&pool.length){const c=pool.splice(Math.floor(Math.random()*pool.length),1)[0];if(!pick.includes(c))pick.push(c);}
+ while(pick.length<3&&pool.length){let tw=0;for(const c of pool)tw+=c.wt||1;let r=Math.random()*tw,k=0;while(k<pool.length-1&&(r-=pool[k].wt||1)>0)k++;const c=pool.splice(k,1)[0];if(!pick.includes(c))pick.push(c);}
  return pick;}
 function applyCard(c){if(c.kind!=='merge'&&c.kind!=='evo')sfx('pick');
  if(c.kind==='add')S.tower.push({type:c.type,tier:1,lvl:1,cd:0});
@@ -320,7 +325,7 @@ function showLevelUp(){
  const stars=n=>n>0?'★'.repeat(n):'<s>☆</s>';
  const cardViz=c=>{if(c.kind==='merge'){const th=S.tower.filter(x=>x.type===c.type&&x.tier===1).sort((a,b)=>b.lvl-a.lvl).slice(0,3);if(th.length<3)return'';const best=th[0].lvl-1;return'<span class="viz">'+th.map(x=>`<i><img src="${SPR[catImg(x)]}" alt="">${stars(x.lvl-1)}</i>`).join('<u>+</u>')+`<u>→</u><i class="res"><img src="${SPR[c.img]}" alt="">${stars(best)}</i></span>`;}
   if(c.kind==='evo')return`<span class="viz"><i><img src="${SPR[catImg(c.ref)]}" alt="">${stars(c.ref.lvl-1)}</i><u>→</u><i class="res"><img src="${SPR[c.img]}" alt="">${stars(c.ref.lvl-1)}</i></span>`;
-  if(c.kind==='lvl'){const t=S.tower.filter(x=>x.type===c.type&&x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0];if(!t)return'';return`<span class="viz"><i>${stars(t.lvl-1)}</i><u>→</u><i class="res">${stars(t.lvl)}</i></span>`;}return'';};
+  if(c.kind==='lvl'){const t=S.tower.filter(x=>x.type===c.type&&x.lvl<5).sort((a,b)=>(b.tier-a.tier)||(b.lvl-a.lvl))[0];if(!t)return'';return`<span class="viz"><i>${stars(t.lvl-1)}</i><u>→</u><i class="res">${stars(t.lvl)}</i></span>`+statHtml(c.type,t.lvl,t.lvl+1);}if(c.kind==='add')return statHtml(c.type,1);return'';};
  const PC=pickCards();$('levelup').querySelector('p').textContent=(S.trNow&&S.trHint)||'Pick one (or press 1, 2, 3)';
  for(const c of PC){const b=document.createElement('button');b.className='card k-'+(c.kind==='evo'?'merge':c.kind==='add'||c.kind==='merge'||c.kind==='lvl'?c.kind:'perk');
   b.innerHTML=`<img src="${SPR[c.img]}" alt=""><div><em>${c.tag}</em><strong>${c.title}</strong><span>${c.desc}</span>${cardViz(c)}</div><kbd>${box.children.length+1}</kbd>`;
@@ -703,7 +708,7 @@ function showGoals(){const st=SV.st,n=ACH.filter(a=>SV.ach[a.id]).length;$('goal
 const BONE=()=>`<img class="bi" src="${SPR.bone}" alt=""> ${SV.bones}`;
 function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidden=true;$('title').hidden=false;$('boneTag').innerHTML=BONE();}
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;
-const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v63'};
+const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v64'};
 function fbPost(row){return fetch(FB.url,{method:'POST',headers:{'content-type':'application/json',apikey:FB.key,authorization:'Bearer '+FB.key,prefer:'return=minimal'},body:JSON.stringify(row)}).then(r=>{if(!r.ok)throw 0;});}
 function fbFlush(){const q=store.get('fbq',[]);if(!q.length)return;fbPost(q[0]).then(()=>{store.set('fbq',store.get('fbq',[]).slice(1));fbFlush();}).catch(()=>{});}
 function fbDraw(){[...$('fbStars').children].forEach((b,i)=>b.classList.toggle('on',i<FB.stars));[...$('fbDiff').children].forEach(b=>b.classList.toggle('on',b.dataset.d===FB.diff));$('fbSend').disabled=!FB.stars;}
