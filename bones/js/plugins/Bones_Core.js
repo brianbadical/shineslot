@@ -276,7 +276,8 @@
   // (Brian 2026-12-08: waist-up portrait of the speaker over the dialog box; bigger, bolder text for phones.)
   const TALK_FONT = 34, TALK_LINE = 46, TALK_WIDTH = 1120;
   const TALK_PICS = { "Pepper": "Pepper_Battle", "Hollis": "Hollis", "Mother Pell": "MotherPell", "Sweet Lou": "SweetLou",
-                      "Ada": "Twins", "Ike": "Twins", "Professor Quill": "Quill", "Dovie": "Dovie" };
+                      "Ada": "Ada", "Ike": "Ike", "Professor Quill": "Quill", "Dovie": "Dovie",
+                      "Curator Whitlock": "Curator", "Delivery Boy": "DeliveryBoy", "Barnaby": "Barnaby" };
   const talkPicture = name => {
     if (name === "Bones") return bustName($gameActors.actor(1));
     return TALK_PICS[name] || null;
