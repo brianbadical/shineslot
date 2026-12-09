@@ -413,7 +413,7 @@ function waveClear(i){const p=S.p;for(const e of S.enemies)if(!e.boss&&!e.elite&
 function skyPaw(x,y){if(!(S.swat>0)||S.paused||S.over)return;S.swat--;S.swatArm=false;const R=120;let n=0;for(const e of S.enemies){if(e.dead||dist2(e.x,e.y,x,y)>(R+e.r)*(R+e.r))continue;n++;e.stun=Math.max(e.stun||0,1);hurt(e,e.boss?e.hp*.06:(e.elite||e.mini)?e.hp*.5:e.hp+1);}
  addFx('slam',x,y,R);addFx('ring',x,y,R*1.5,'255,240,220');S.shake=.4;sfx('topple');if(n>2)addFx('text',x,y-70,'SQUISH x'+n);updateHUD();}
 function yarnGet(x,y){S.yarn=(S.yarn||0)+1;S.pendingLevels++;addFx('text',x,y-40,'Yarn ball! Free upgrade');addFx('ring',x,y,130,'255,110,170');sfx('can');}
-function fatMouse(vt){const m=spawnPest('mouse',7*(1+vt/200));m.w*=1.9;m.r*=1.6;m.sp=108;m.xp=4;m.flee=1;m.fleeT=26;addFx('banner',0,0,'A fat mouse! Chase it!');tone(1400,1900,.09,'sine',.05);tone(1700,2300,.09,'sine',.05,.12);}
+function fatMouse(vt){const m=spawnPest('mouse',7*(1+vt/200));m.w*=1.9;m.r*=1.6;m.sp=108;m.xp=4;m.flee=1;m.fleeT=30;{const a=Math.random()*6.283,d=Math.min(190,cv.width/zoom/2-40,cv.height/zoom/2-60);m.x=S.p.x+Math.cos(a)*d;m.y=S.p.y+Math.sin(a)*Math.max(120,d);}addFx('banner',0,0,'A fat mouse! Chase it!');tone(1400,1900,.09,'sine',.05);tone(1700,2300,.09,'sine',.05,.12);}
 const YOBJ={backyard:{slow:[1],prize:'gnome',hide:'bush'},garden:{slow:[0,2],prize:'wateringcan',hide:'fern'},kitchen:{slow:[1],prize:'cookiejar',hide:'plates'},pantry:{slow:[0],prize:'crate',hide:'flour'},bath:{slow:[1,4],prize:'duck',hide:'towel'}};
 function yardFx(){const p=S.p,yo=YOBJ[YARD.id];if(!WAVEON||!yo)return;let mud=false;const D=380;
  for(let cx=Math.floor((p.x-520)/D);cx<(p.x+520)/D;cx++)for(let cy=Math.floor((p.y-520)/D);cy<(p.y+520)/D;cy++){if(hash(cx*5+3,cy*7+1)>=.55)continue;const k=Math.floor(hash(cy+13,cx+5)*6);if(!yo.slow.includes(k))continue;const im=IMG['D_'+YARD.id+'_'+k],R=((im&&im.width)||180)*.52*.4,x=cx*D+hash(cx+2,cy+9)*D,y=cy*D+hash(cx+4,cy+17)*D;if(dist2(p.x,p.y+8,x,y)<R*R)mud=true;for(const e of S.enemies)if(!e.boss&&dist2(e.x,e.y,x,y)<R*R)e.slow=Math.max(e.slow,.25);}
@@ -565,7 +565,7 @@ function draw(){
    if(e.stun>0)rot=Math.sin(e.t*30)*.15;if(e.cast){const ck=e.cast.k;if(ck==='leap')oy-=(e.air||0)*110;else{sx=1+.1*Math.sin(e.t*26);sy=1-.08*Math.sin(e.t*26);oy=0;rot=0;}}
    const wf=IMG[e.type+'_w0']?e.type+'_w'+(Math.floor(e.t*(6+e.sp/14))%4):null;if(wf){rot*=.3;oy*=.5;}
    drawImg(wf||e.type,e.x,e.y+oy,e.w*(wf?1.08:1),e.x>p.x,e.flash>0?.45:null,sx,sy,rot,true);
-   if(e.flee)drawImg('fx_yarn',e.x,e.y+oy-e.w*.85-3*Math.sin(S.t*5),24);
+   if(e.flee){const hw=cv.width/zoom/2-34,hh=cv.height/zoom/2-34,cx0=p.x,cy0=p.y-camO,dx=e.x-cx0,dy=e.y-cy0;if(Math.abs(dx)>hw||Math.abs(dy)>hh){const k=Math.min(hw/Math.abs(dx||1e-6),hh/Math.abs(dy||1e-6)),ax=cx0+dx*k,ay=cy0+dy*k,an=Math.atan2(dy,dx),pu=1+.15*Math.sin(S.t*8);ctx.save();ctx.translate(ax,ay);ctx.rotate(an);ctx.scale(pu,pu);ctx.fillStyle='#ff5fa8';ctx.strokeStyle='#4a2a1a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(-6,-14);ctx.lineTo(-6,14);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();drawImg('fx_yarn',ax-Math.cos(an)*26,ay-Math.sin(an)*26,22);}}if(e.flee)drawImg('fx_yarn',e.x,e.y+oy-e.w*.85-3*Math.sin(S.t*5),24);
    if(e.elite)drawImg('crown',e.x,e.y+oy-e.w*.98-2*Math.sin(S.t*5),e.w*.5);
    if(e.curse>0){ctx.fillStyle='#b05cff';ctx.strokeStyle='#3d1466';ctx.lineWidth=2;const cy=e.y-e.w*.75+2*Math.sin(S.t*6);ctx.beginPath();ctx.arc(e.x,cy,5,0,7);ctx.fill();ctx.stroke();}
    if(e.stun>1){ctx.fillStyle='#cfe3ff';ctx.font='bold 13px "Trebuchet MS"';ctx.fillText('z',e.x+8,e.y-e.w*.7-4*Math.sin(S.t*3));}}
@@ -672,7 +672,7 @@ function showGoals(){const st=SV.st,n=ACH.filter(a=>SV.ach[a.id]).length;$('goal
 const BONE=()=>`<img class="bi" src="${SPR.bone}" alt=""> ${SV.bones}`;
 function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidden=true;$('title').hidden=false;$('boneTag').innerHTML=BONE();}
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;
-const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v52'};
+const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v53'};
 function fbPost(row){return fetch(FB.url,{method:'POST',headers:{'content-type':'application/json',apikey:FB.key,authorization:'Bearer '+FB.key,prefer:'return=minimal'},body:JSON.stringify(row)}).then(r=>{if(!r.ok)throw 0;});}
 function fbFlush(){const q=store.get('fbq',[]);if(!q.length)return;fbPost(q[0]).then(()=>{store.set('fbq',store.get('fbq',[]).slice(1));fbFlush();}).catch(()=>{});}
 function fbDraw(){[...$('fbStars').children].forEach((b,i)=>b.classList.toggle('on',i<FB.stars));[...$('fbDiff').children].forEach(b=>b.classList.toggle('on',b.dataset.d===FB.diff));$('fbSend').disabled=!FB.stars;}
