@@ -34,7 +34,7 @@
     const parts = t.split(VS);
     if (parts.length < 2) return [];
     parts[0] = parts[0].split(/[:|–—]| - /).pop();
-    parts[parts.length - 1] = parts[parts.length - 1].split(/[:|–—!]| - |\b(?:full match|rematch|highlights|match|part \d+|for the|in a|at|live)\b/i)[0];
+    parts[parts.length - 1] = parts[parts.length - 1].split(/[:|–—!]| - |\b(?:full match|rematch|highlights|match|part \d+|for the|in|at|live)\b/i)[0];
     const mine = parts.findIndex(p => mentions(p, name));
     if (mine < 0) return [];
     const out = [];
