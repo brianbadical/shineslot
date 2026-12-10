@@ -53,3 +53,20 @@ test('small helpers', () => {
   assert.equal(WF.queries('Ace').length, 3);
   assert.ok(WF.elsewhere('Big Ace')[0].url.includes('Big%20Ace'));
 });
+
+test('other camera angles of one match count once', () => {
+  const vids = [
+    { id: 'a', title: 'Ace vs Joe | Full Match', channel: 'XYZ', date: '2025-03-01' },
+    { id: 'b', title: 'Ace vs Joe (hard cam)', channel: 'Fan', date: '2025-03-03' },
+    { id: 'c', title: 'Joe vs Ace ringside view', channel: 'Fan2', date: '2025-03-02' },
+    { id: 'd', title: 'Ace vs Joe rematch', channel: 'XYZ', date: '2025-06-01' },
+    { id: 'e', title: 'Ace tag team match', channel: 'XYZ', date: '2025-07-01' },
+    { id: 'f', title: 'Ace tag team match crowd cam', channel: 'Fan', date: '2025-07-01' },
+  ];
+  const r = WF.build('Ace', vids, []);
+  assert.equal(r.matches, 3);
+  const main = r.videos.find(v => v.id === 'a');
+  assert.deepEqual(main.angles.sort(), ['b', 'c']);
+  assert.equal(r.videos.find(v => v.id === 'f').dupOf, 'e');
+  assert.deepEqual(r.opponents[0], { name: 'Joe', n: 2 });
+});

@@ -87,7 +87,8 @@
     const r = rec;
     const yrs = r.first ? (r.first.slice(0, 4) === r.last.slice(0, 4) ? r.first.slice(0, 4) : r.first.slice(0, 4) + '–' + r.last.slice(0, 4)) : '–';
     const max = Math.max(1, ...r.years.map(y => y.n));
-    const list = r.videos.filter(v => v.kind === tab);
+    const list = r.videos.filter(v => v.kind === tab && !v.dupOf);
+    const byId = Object.fromEntries(r.videos.map(v => [v.id, v]));
     $('#main').innerHTML =
       '<div class="who"><h2>' + esc(r.name) + '</h2><button class="ghost sm" id="share">Share</button></div>' +
       '<div class="totals">' +
@@ -107,6 +108,8 @@
         '<div class="vid"><a href="https://www.youtube.com/watch?v=' + esc(v.id) + '" target="_blank" rel="noopener">' +
         (v.thumb ? '<span class="th"><img loading="lazy" src="' + esc(v.thumb) + '" alt="">' + (v.secs ? '<em>' + WF.clock(v.secs) + '</em>' : '') + '</span>' : '') +
         '<span class="vt"><b>' + esc(v.title) + '</b><span class="dim">' + esc(v.channel) + ' · ' + esc(v.date) + ' · ' + WF.short(v.views) + ' views</span></span></a>' +
+        ((v.angles && v.angles.length) ? '<div class="angles"><span class="dim">Same match, other angles:</span>' + v.angles.map((id, i) =>
+          '<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(id) + '">Angle ' + (i + 2) + (byId[id] ? ' · ' + esc(byId[id].channel) : '') + '</a>').join('') + '</div>' : '') +
         '<button class="notme" data-hide="' + esc(v.id) + '">Not me</button></div>').join('')
         : '<p class="dim center">Nothing here yet.</p>') +
       links(r.name) +
