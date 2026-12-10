@@ -519,6 +519,7 @@ function update(dt){
     else{S.dgT=(S.dgT||0)+dt;S.dgE=S.t;if(S.dgT>3.5){S.wob+=.05*hf*dt*Math.min(2,1+(S.dgT-3.5)*.15);S.wobT=S.t;S.nDg=(S.nDg||0)+dt;}}
    }else S.dgT=Math.max(0,(S.dgT||0)-dt*3);
    const tg=sp>60&&S.dgT>1.2?-(Math.abs(S.dgx)>.3?Math.sign(S.dgx):(Math.sign(S.theta)||1))*clamp((S.dgT-1.5)/5,0,1)*Math.min(1,(n-1)/4):0;S.cb=(S.cb||0)+(tg-(S.cb||0))*Math.min(1,dt*2.5);
+   {const ln=Math.min(1,Math.abs(chainA(n-1,n))/(THETA_MAX*1.45));S.lnv=(S.lnv||0)+(ln-(S.lnv||0))*Math.min(1,dt*8);if(ln>.38&&n>1){S.wob+=(ln-.38)*.3*hf*dt;S.wobT=S.t;S.nLn=(S.nLn||0)+dt;}}
    if(sp<20){S.stT=(S.stT||0)+dt;if(S.stT>.5)S.wob=Math.max(0,S.wob-.14*(1+.25*S.wide)*dt);}else S.stT=0;
    if(S.wob>=1&&!S.over){S.why=S.dgT>3.5?'Too long running one way.':'Too much shaking back and forth.';S.dgT=0;S.cb=0;catCrash(0);}}
  }else if(Math.abs(S.theta)>THETA_MAX)topple();
@@ -693,7 +694,7 @@ function updateHUD(){
  $('xp').firstChild.style.width=(100*S.xp/S.need)+'%';
  {const bb=$('bossbar'),bo=S.boss,on=!!(bo&&!bo.dead&&!S.over);if(bb._on!==on){bb._on=on;bb.style.display=on?'block':'none';if(on)bb.firstChild.textContent=PESTS[bo.type].name;}if(on)bb.querySelector('u').style.width=(100*Math.max(0,bo.hp/bo.max))+'%';}
  const k=clamp(S.theta/THETA_MAX,-1,1),bar=$('lean').querySelector('i');
- if(HITW){const w=Math.min(1,S.wob||0);bar.style.left='0';bar.style.width=w*100+'%';bar.style.background=w>.75?'#e8474b':w>.45?'#ffc94a':'#5bbf4a';}else{bar.style.width=Math.abs(k)*50+'%';bar.style.left=k<0?(50-Math.abs(k)*50)+'%':'50%';bar.style.background=Math.abs(k)>.75?'#e8474b':Math.abs(k)>.45?'#ffc94a':'#5bbf4a';}
+ if(HITW){const w=Math.min(1,(S.wob||0)+.22*(S.lnv||0)*Math.min(1,(S.tower.length-1)/3));bar.style.left='0';bar.style.width=w*100+'%';bar.style.background=w>.75?'#e8474b':w>.45?'#ffc94a':'#5bbf4a';}else{bar.style.width=Math.abs(k)*50+'%';bar.style.left=k<0?(50-Math.abs(k)*50)+'%':'50%';bar.style.background=Math.abs(k)>.75?'#e8474b':Math.abs(k)>.45?'#ffc94a':'#5bbf4a';}
 }
 // ---------- flow ----------
 function endRun(){if(S.over)return;S.over=true;S.paused=true;const m=Math.floor(S.t/60),s=Math.floor(S.t%60);
@@ -740,7 +741,7 @@ function showGoals(){const st=SV.st,n=ACH.filter(a=>SV.ach[a.id]).length;$('goal
 const BONE=()=>`<img class="bi" src="${SPR.bone}" alt=""> ${SV.bones}`;
 function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidden=true;$('title').hidden=false;$('boneTag').innerHTML=BONE();}
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;
-const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v69'};
+const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v70'};
 function fbPost(row){return fetch(FB.url,{method:'POST',headers:{'content-type':'application/json',apikey:FB.key,authorization:'Bearer '+FB.key,prefer:'return=minimal'},body:JSON.stringify(row)}).then(r=>{if(!r.ok)throw 0;});}
 function fbFlush(){const q=store.get('fbq',[]);if(!q.length)return;fbPost(q[0]).then(()=>{store.set('fbq',store.get('fbq',[]).slice(1));fbFlush();}).catch(()=>{});}
 function fbDraw(){[...$('fbStars').children].forEach((b,i)=>b.classList.toggle('on',i<FB.stars));[...$('fbDiff').children].forEach(b=>b.classList.toggle('on',b.dataset.d===FB.diff));$('fbSend').disabled=!FB.stars;}
