@@ -60,13 +60,25 @@
       list.push({ ...v, kind: kind(v) });
     }
     list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    const count = k => list.filter(v => v.kind === k).length;
+    // Same match filmed or posted more than once (other camera angles, re-uploads):
+    // same opponents and posted within 7 days, or no opponents found and posted the same day.
+    const DAY = 864e5, mains = [];
+    for (const v of list.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+      if (v.kind !== 'match') continue;
+      const opp = opponents(v.title, name).map(norm).sort().join('|');
+      const t = Date.parse(v.date) || 0;
+      const twin = mains.find(m => m._opp === opp && (opp ? Math.abs(m._t - t) <= 7 * DAY : m.date === v.date && !!v.date));
+      if (twin) { v.dupOf = twin.id; twin.angles.push(v.id); }
+      else { v._opp = opp; v._t = t; v.angles = []; mains.push(v); }
+    }
+    list.forEach(v => { delete v._opp; delete v._t; });
+    const count = k => list.filter(v => v.kind === k && !v.dupOf).length;
     const tally = (arr) => {
       const m = new Map();
       arr.forEach(x => { const k = norm(x); if (!k) return; const e = m.get(k) || { name: x, n: 0 }; e.n++; m.set(k, e); });
       return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
     };
-    const matches = list.filter(v => v.kind === 'match');
+    const matches = list.filter(v => v.kind === 'match' && !v.dupOf);
     const years = {};
     matches.forEach(v => { const y = String(v.date || '').slice(0, 4); if (y) years[y] = (years[y] || 0) + 1; });
     const dates = list.map(v => v.date).filter(Boolean).sort();
