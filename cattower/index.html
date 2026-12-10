@@ -261,7 +261,8 @@ addEventListener('pointerdown',()=>{initAudio();if(!MUS.name)playMusic('menu');}
 function setVol(){if(SFXG)SFXG.gain.value=OPT.sfx;if(MUSG)MUSG.gain.value=OPT.mus*.5;if(MUSR)MUSR.gain.value=OPT.mus*.55;store.set('opt',OPT);}
 // ---------- tower ----------
 function weight(){return S.tower.reduce((a,c)=>a+CATS[c.type].w,0);}
-function chainA(i,n){if(!WAVEON||n<2)return S.theta;const u=i/(n-1);return S.theta*(.55+.9*Math.pow(u,1.4))-clamp(S.omega,-2.5,2.5)*.16*Math.sin(u*Math.PI)*Math.min(1,n/5);}
+function topH(){const n=S.tower.length;if(n<2)return 1;let a=0,b=0;S.tower.forEach((c,i)=>{const w=CATS[c.type].w;a+=w*i/(n-1);b+=w;});return clamp(1+1.6*(a/b-.5),.7,1.4);}
+function chainA(i,n){if(!WAVEON||n<2)return S.theta;const u=i/(n-1);return (S.cb||0)*.62*u*u+S.theta*(.55+.9*Math.pow(u,1.4))-clamp(S.omega,-2.5,2.5)*.16*Math.sin(u*Math.PI)*Math.min(1,n/5);}
 function chain(i){const n=S.tower.length;let x=0,y=0,a=chainA(0,n);x+=Math.sin(a)*8;y-=Math.cos(a)*8;for(let k=0;k<=i;k++){a=chainA(k,n);const ch=CATS[S.tower[k].type].h,st=k<i?ch:ch/2;x+=Math.sin(a)*st;y-=Math.cos(a)*st;}return{x,y,a};}
 function catPos(i){if(WAVEON){const q=chain(i);return{x:S.p.x+q.x,y:S.p.y-12+q.y,h:-q.y};} // world position of cat i on the tower
  let h=8;for(let k=0;k<i;k++)h+=CATS[S.tower[k].type].h;h+=CATS[S.tower[i].type].h/2;
@@ -410,7 +411,7 @@ function spawnPest(type,scale){
  const e={type,x,y,hp:d.hp*scale,max:d.hp*scale,sp:d.sp*rand(.9,1.1),r:d.r,xp:d.xp,w:d.w,boss:!!d.boss,t:rand(0,3),flash:0,stun:0,slow:0,dashT:0};
  S.enemies.push(e);return e;
 }
-const HITW=params.has('hits'),WAVEON=params.has('waves')||HITW,UPBTN=(params.has('waves')||HITW)&&!params.has('bot'),MAXC=WAVEON?16:8,TYC=WAVEON?5:2;function tall(){return WAVEON&&S?1+.06*(S.tower.length-1):1;}
+const HITW=params.has('hits'),WAVEON=params.has('waves')||HITW,UPBTN=(params.has('waves')||HITW)&&!params.has('bot'),MAXC=WAVEON?16:8,TYC=WAVEON?5:2;function tall(){return WAVEON&&S?1+.06*(S.tower.length-1):1;}if(HITW){for(const k of ['chonk','mainecoon'])CATS[k].desc=CATS[k].desc.replace('Heavy: more wobble.','Heavy: steady low in the tower, wobbly up high.');}
 if(WAVEON){YARDS[1].waves=[[0,['snail','ants','bee']],[50,['mole','bee','moth']],[110,['bee','mole','fly','squirrel']],[180,['crow','bee','squirrel','mole']],[270,['rat','bee','crow','mole']],[350,['rat','bee','bee','crow','mole']]];YARDS[4].waves=[[0,['strider','strider','fly']],[42,['strider','bfish','fly']],[98,['bfish','strider','pduck']],[168,['pduck','bfish','strider','moth']],[252,['pduck','bfish','strider','crow']],[336,['pduck','pduck','bfish','strider']]];}
 const POWK=()=>!WAVEON?'paw':YARD.id==='garden'?'stampede':YARD.id==='bath'?'shark':'paw',POWN=()=>({paw:'Sky Paw',stampede:'Stampede',shark:'Shark Cat'})[POWK()];
 function powUI(){const k=POWK(),b=$('swat');b.querySelector('img').src=k==='stampede'&&SPR.stamp_0?SPR.stamp_0:k==='shark'&&SPR.shark_1?SPR.shark_1:SPR.fx_paw;b.querySelector('span').textContent=POWN().toUpperCase();}
@@ -442,7 +443,7 @@ function yardFx(){const p=S.p,yo=YOBJ[YARD.id];if(!WAVEON||!yo)return;let mud=fa
   if(pn===yo.prize){if(roll<.2&&p.hearts<p.maxHearts){S.drops.push({x:px,y:py+34,kind:'heart'});addFx('text',px,py-34,'A heart!');}else{fish(4);addFx('text',px,py-34,'Found treats!');}addFx('ring',px,py,50,'255,201,74');sfx('can');}
   else{if(roll<.55){fish(2);addFx('text',px,py-34,'Rustle... fish!');sfx('fish');}else if(roll<.8){for(let q=0;q<2;q++){const m=spawnPest('ants',1);m.x=px+rand(-20,20);m.y=py+rand(-20,20);}addFx('text',px,py-34,'Ambush!');sfx('hurt');}else addFx('text',px,py-34,'Nothing here');}}}
 const ATKM={tabby:9,kitten:8,blackcat:8,mainecoon:10,ninja:6,siamese:-6,sphynx:-5,persian:-5,lucky:0,calico:0,chonk:0};
-function wobHit(a,bump){if(!HITW||S.over)return;const n=S.tower.length;S.wob=(S.wob||0)+a*(1+.22*(n-1))*Math.pow(.9,S.tape)*(S.nip>0?.4:1);S.wobT=S.t;if(S.wob>=1)catCrash(bump);}
+function wobHit(a,bump){if(!HITW||S.over)return;const n=S.tower.length;S.wob=(S.wob||0)+a*(1+.22*(n-1))*topH()*Math.pow(.9,S.tape)*(S.nip>0?.4:1);S.wobT=S.t;if(S.wob>=1)catCrash(bump);}
 function catCrash(bump){const p=S.p,dir=Math.sign(S.theta)||1;S.wob=0;S.crashes=(S.crashes||0)+1;
  while(S.tower.length>1){const i=S.tower.length-1,pos=catPos(i),c=S.tower.pop(),a=Math.random()*6.283,d=rand(90,210),o={x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d*.8};pushOut(o,20,14,0);S.fallen.push({c,x:pos.x,y:pos.y,tx:o.x,ty:o.y,t:0,life:(S.catchT||5)+5});}
  const vw=cv.width/zoom/2+40,vh=cv.height/zoom/2+40;let n=0;for(const e of S.enemies){if(e.dead||e.flee||Math.abs(e.x-p.x)>vw||Math.abs(e.y-p.y)>vh)continue;n++;hurt(e,e.boss?e.hp*.05:(e.elite||e.mini)?e.hp*.5:e.hp+1);}
@@ -495,7 +496,16 @@ function update(dt){
  // wobble physics
  const still=Math.hypot(p.vx,p.vy)<20,k=4.5*(1+.25*S.wide),c=(still?4.2:2.0)*(1+.2*S.wide);
  S.omega+=(-k*S.theta-c*S.omega)*dt;S.theta+=S.omega*dt;
- S.maxLean=Math.max(S.maxLean||0,Math.abs(S.theta)/THETA_MAX);if(HITW){const m=THETA_MAX*.82;if(Math.abs(S.theta)>m){S.theta=Math.sign(S.theta)*m;S.omega*=-.25;}if(S.t-(S.wobT||-9)>3)S.wob=Math.max(0,(S.wob||0)-.012*(1+.25*S.wide)*dt);}else if(Math.abs(S.theta)>THETA_MAX)topple();
+ S.maxLean=Math.max(S.maxLean||0,Math.abs(S.theta)/THETA_MAX);if(HITW){const m=THETA_MAX*.82;if(Math.abs(S.theta)>m){S.theta=Math.sign(S.theta)*m;S.omega*=-.25;}if(S.t-(S.wobT||-9)>3)S.wob=Math.max(0,(S.wob||0)-.012*(1+.25*S.wide)*dt);
+  {const sp=Math.hypot(p.vx,p.vy),n=S.tower.length,hf=Math.min(1.6,.12*(n-1))*topH()*Math.pow(.9,S.tape)*(S.nip>0?.4:1);S.wob=S.wob||0;
+   if(sp>60){const ux=p.vx/sp,uy=p.vy/sp,dt_=S.dgx===undefined?1:ux*S.dgx+uy*S.dgy;
+    if(dt_<.88){if(S.dgx!==undefined&&dt_<-.3&&(S.dgT||0)>.12&&S.t-(S.dgE||0)<.9){S.jk=(S.jk||[]).filter(t=>S.t-t<1.8);S.jk.push(S.t);S.wob+=.04*hf;S.wobT=S.t;S.nJk=(S.nJk||0)+1;if(S.jk.length>=3&&n>=4){S.jk=[];addFx('text',p.x,p.y-90,'Shaken off!');topple();}}S.dgx=ux;S.dgy=uy;S.dgT=0;}
+    else{S.dgT=(S.dgT||0)+dt;S.dgE=S.t;if(S.dgT>3.5){S.wob+=.05*hf*dt*Math.min(2,1+(S.dgT-3.5)*.15);S.wobT=S.t;S.nDg=(S.nDg||0)+dt;}}
+   }else S.dgT=Math.max(0,(S.dgT||0)-dt*3);
+   const tg=sp>60&&S.dgT>1.2?-(Math.abs(S.dgx)>.3?Math.sign(S.dgx):(Math.sign(S.theta)||1))*clamp((S.dgT-1.5)/5,0,1)*Math.min(1,(n-1)/4):0;S.cb=(S.cb||0)+(tg-(S.cb||0))*Math.min(1,dt*2.5);
+   if(sp<20){S.stT=(S.stT||0)+dt;if(S.stT>.5)S.wob=Math.max(0,S.wob-.14*(1+.25*S.wide)*dt);}else S.stT=0;
+   if(S.wob>=1&&!S.over){S.dgT=0;S.cb=0;catCrash(0);}}
+ }else if(Math.abs(S.theta)>THETA_MAX)topple();
  S.nip=Math.max(0,S.nip-dt);S.shake=Math.max(0,(S.shake||0)-dt);p.inv=Math.max(0,p.inv-dt);S.hurtT=Math.max(0,(S.hurtT||0)-dt);
  if(WAVEON){const Hc=cv.height,M=74*(devicePixelRatio||1);let Ht=46;for(const c of S.tower)Ht+=CATS[c.type].h;const zt=clamp((.8*Hc-M)/Ht,ZB*.5,ZB);zoom+=(zt-zoom)*Math.min(1,dt*1.5);const ot=clamp(Ht-(Hc/2-M)/zoom,0,.3*Hc/zoom);camO+=(ot-camO)*Math.min(1,dt*3);}
  yardFx();sprFx();powFx(dt);
@@ -713,7 +723,7 @@ function showGoals(){const st=SV.st,n=ACH.filter(a=>SV.ach[a.id]).length;$('goal
 const BONE=()=>`<img class="bi" src="${SPR.bone}" alt=""> ${SV.bones}`;
 function showTitle(){for(const id of ['shop','goals','yards','over'])$(id).hidden=true;$('title').hidden=false;$('boneTag').innerHTML=BONE();}
 $('shopBtn').onclick=showShop;$('overShop').onclick=showShop;
-const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v66'};
+const FB={url:'https://ndjuxkuwgxvgrkxgblni.supabase.co/rest/v1/cattower_feedback',key:'sb_publishable_btWNzQJywjlfNeUF5PLF-g_8JJ-eFDj',stars:0,diff:null,build:'v67'};
 function fbPost(row){return fetch(FB.url,{method:'POST',headers:{'content-type':'application/json',apikey:FB.key,authorization:'Bearer '+FB.key,prefer:'return=minimal'},body:JSON.stringify(row)}).then(r=>{if(!r.ok)throw 0;});}
 function fbFlush(){const q=store.get('fbq',[]);if(!q.length)return;fbPost(q[0]).then(()=>{store.set('fbq',store.get('fbq',[]).slice(1));fbFlush();}).catch(()=>{});}
 function fbDraw(){[...$('fbStars').children].forEach((b,i)=>b.classList.toggle('on',i<FB.stars));[...$('fbDiff').children].forEach(b=>b.classList.toggle('on',b.dataset.d===FB.diff));$('fbSend').disabled=!FB.stars;}
