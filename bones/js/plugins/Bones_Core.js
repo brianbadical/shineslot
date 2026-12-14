@@ -327,4 +327,48 @@
     s.x = lx + w.x + w.width - b.width - 28; s.y = ly + w.y - fh + 10;
     s.visible = true;
   };
+
+  // ---- Badical Studios logo splash: about 2 seconds on black before the title, any click, tap or key skips it
+  function Scene_BadicalSplash() { this.initialize(...arguments); }
+  Scene_BadicalSplash.prototype = Object.create(Scene_Base.prototype);
+  Scene_BadicalSplash.prototype.constructor = Scene_BadicalSplash;
+  Scene_BadicalSplash.prototype.create = function() {
+    Scene_Base.prototype.create.call(this);
+    this._t0 = Date.now(); this._done = false;
+    const box = document.createElement("div");
+    box.id = "badicalSplash";
+    box.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:99;display:flex;align-items:center;justify-content:center;";
+    const v = document.createElement("video");
+    v.muted = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", "");
+    v.style.cssText = "width:min(100vw,100vh);height:min(100vw,100vh);max-width:720px;max-height:720px;object-fit:contain;background:#000;";
+    for (const [src, type] of [["movies/BadicalSplash.webm", "video/webm"], ["movies/BadicalSplash.mp4", "video/mp4"]]) {
+      const so = document.createElement("source"); so.src = src; so.type = type; v.appendChild(so);
+    }
+    const end = () => { this._done = true; };
+    v.addEventListener("ended", end); v.addEventListener("error", end);
+    v.lastElementChild.addEventListener("error", end);   // no source could be played
+    for (const ev of ["mousedown", "touchstart", "keydown"]) box.addEventListener(ev, e => { e.preventDefault(); end(); });
+    this._key = () => end(); document.addEventListener("keydown", this._key);
+    box.appendChild(v); document.body.appendChild(box); this._box = box;
+    const pr = v.play(); if (pr && pr.catch) pr.catch(end);
+  };
+  Scene_BadicalSplash.prototype.update = function() {
+    Scene_Base.prototype.update.call(this);
+    if (this._left) return;
+    const ms = Date.now() - this._t0;
+    if (this._done || ms > 2600 || Input.isTriggered("ok") || Input.isTriggered("cancel") || TouchInput.isTriggered()) {
+      this._left = true; Input.clear(); TouchInput.clear(); SceneManager.goto(Scene_Title);
+    }
+  };
+  Scene_BadicalSplash.prototype.terminate = function() {
+    Scene_Base.prototype.terminate.call(this);
+    document.removeEventListener("keydown", this._key);
+    if (this._box && this._box.parentNode) this._box.parentNode.removeChild(this._box);
+  };
+  window.Scene_BadicalSplash = Scene_BadicalSplash;
+  const _bootNormal = Scene_Boot.prototype.startNormalGame;
+  Scene_Boot.prototype.startNormalGame = function() {
+    _bootNormal.call(this);
+    if (!/[?&]nosplash/.test(location.search)) SceneManager.goto(Scene_BadicalSplash);
+  };
 })();
