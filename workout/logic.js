@@ -23,10 +23,10 @@
       ],
     },
     {
-      key: 'dumbbells', name: 'Home: dumbbells (15 lb + two 25s)', why: 'For the dumbbells you have. Add reps each time; when you hit the top, go slower or step up.',
+      key: 'dumbbells', name: 'Home: dumbbells (15 lb + two 25s)', why: 'For the dumbbells you have. Add reps each time; when you hit the top, go slower or step up. No lunges (easy on knees).',
       days: [
         { name: 'Day A', ex: [D('Goblet squat', 10, 15, 25), D('Floor press', 8, 15, 25), D('One-arm row (each side)', 10, 15, 25), E('Plank', 3, 30, false, 'sec', 60)] },
-        { name: 'Day B', ex: [D('Romanian deadlift', 10, 15, 25), D('Reverse lunge (each leg)', 8, 12, 15), D('One-arm overhead press (each side)', 8, 12, 15), E('Push-ups', 3, 10, false, 'reps', 60)] },
+        { name: 'Day B', ex: [D('Romanian deadlift', 10, 15, 25), D('Dumbbell glute bridge', 12, 20, 25), D('One-arm overhead press (each side)', 8, 12, 15), E('Push-ups', 3, 10, false, 'reps', 60)] },
       ],
     },
     {
