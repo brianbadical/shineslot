@@ -47,3 +47,17 @@ test('summary and weekly stats', () => {
   assert.equal(s.thisWeek, 1); assert.equal(s.streak, 3); assert.equal(s.total, 4);
   assert.equal(WL.stats([{ end: now - 7 * day, ex: [] }], now).streak, 1);
 });
+
+test('home dumbbell plan climbs reps at the same weight', () => {
+  const p = WL.planFrom('dumbbells');
+  const e = p.days[0].ex[0]; // Goblet squat 3 x 10-15, starts at 25
+  assert.equal(WL.suggest(e, null).w, '25');
+  assert.equal(WL.startWorkout(p, p.days[0], []).ex[0].sets[0].w, '25');
+  const s1 = WL.suggest(e, WL.lastFor('Goblet squat', [done('Goblet squat', '25', [10, 10, 10])]));
+  assert.equal(s1.w, '25'); assert.equal(s1.r, 11);
+  const w = WL.startWorkout(p, p.days[0], [done('Goblet squat', '25', [12, 12, 12])]);
+  assert.equal(w.ex[0].sets[0].r, 13); assert.equal(w.ex[0].sets[0].w, '25');
+  assert.equal(WL.suggest(e, WL.lastFor('Goblet squat', [done('Goblet squat', '25', [10, 10, 8])])).r, 10);
+  const top = WL.suggest(e, WL.lastFor('Goblet squat', [done('Goblet squat', '25', [15, 15, 15])]));
+  assert.equal(top.r, 15); assert.match(top.tip, /heavier|slower/);
+});

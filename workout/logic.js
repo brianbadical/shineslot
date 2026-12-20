@@ -3,7 +3,9 @@
   const uid = () => Math.random().toString(36).slice(2, 9);
 
   // ex: { name, sets, reps, unit: 'reps' | 'sec', weight: true/false, rest (seconds) }
+  // Optional: max = top of a rep range (fixed home dumbbells: add reps, not weight), start = first-time weight.
   const E = (name, sets, reps, weight = true, unit = 'reps', rest = 90) => ({ name, sets, reps, unit, weight, rest });
+  const D = (name, reps, max, start, rest = 75) => ({ ...E(name, 3, reps, true, 'reps', rest), max, start: String(start) });
 
   const STARTERS = [
     {
@@ -18,6 +20,13 @@
       days: [
         { name: 'Day A', ex: [E('Push-ups', 3, 10, false, 'reps', 60), E('Bodyweight squats', 3, 15, false, 'reps', 60), E('Glute bridge', 3, 12, false, 'reps', 60), E('Plank', 3, 30, false, 'sec', 60)] },
         { name: 'Day B', ex: [E('Lunges', 3, 10, false, 'reps', 60), E('Pike push-ups', 3, 8, false, 'reps', 60), E('Superman', 3, 12, false, 'reps', 60), E('Mountain climbers', 3, 30, false, 'sec', 60)] },
+      ],
+    },
+    {
+      key: 'dumbbells', name: 'Home: dumbbells (15 lb + two 25s)', why: 'For the dumbbells you have. Add reps each time; when you hit the top, go slower or step up.',
+      days: [
+        { name: 'Day A', ex: [D('Goblet squat', 10, 15, 25), D('Floor press', 8, 15, 25), D('One-arm row (each side)', 10, 15, 25), E('Plank', 3, 30, false, 'sec', 60)] },
+        { name: 'Day B', ex: [D('Romanian deadlift', 10, 15, 25), D('Reverse lunge (each leg)', 8, 12, 15), D('One-arm overhead press (each side)', 8, 12, 15), E('Push-ups', 3, 10, false, 'reps', 60)] },
       ],
     },
     {
@@ -53,7 +62,7 @@
         const sug = suggest(e, prev);
         return {
           name: e.name, unit: e.unit, weight: e.weight, rest: e.rest, target: e.reps,
-          sets: Array.from({ length: e.sets }, () => ({ w: sug.w, r: e.reps, done: false })),
+          sets: Array.from({ length: e.sets }, () => ({ w: sug.w, r: sug.r || e.reps, done: false })),
           tip: sug.tip,
         };
       }),
@@ -72,7 +81,9 @@
 
   // Simple coach: hit every rep last time? Add a little. Otherwise keep it.
   function suggest(e, prev) {
-    if (!prev) return { w: e.weight ? '' : '', tip: 'First time: pick a weight you can do with good form.' };
+    if (!prev) return e.start
+      ? { w: e.start, tip: `First time: ${e.start} lb, ${e.reps} reps. Stop with 2 or 3 reps left in the tank.` }
+      : { w: '', tip: 'First time: pick a weight you can do with good form.' };
     const done = prev.ex.sets.filter(s => s.done);
     const target = e.reps;
     const allHit = done.length >= e.sets && done.every(s => Number(s.r) >= target);
@@ -81,6 +92,12 @@
       return { w: '', tip: allHit ? `You did all ${e.unit === 'sec' ? 'seconds' : 'reps'} last time. Try ${e.unit === 'sec' ? '5 more seconds' : '1 or 2 more reps'}.` : 'Same as last time. Beat one set.' };
     }
     if (!lastW) return { w: '', tip: 'Last time had no weight written down.' };
+    if (e.max > target) { // fixed dumbbells: climb the rep range at the same weight
+      const lastR = Math.min(...done.slice(0, e.sets).map(s => Number(s.r) || 0));
+      if (done.length < e.sets || lastR < target) return { w: String(lastW), r: target, tip: `Stay at ${lastW} for ${target} reps until you hit every set.` };
+      if (lastR >= e.max) return { w: String(lastW), r: e.max, tip: `You hit ${e.max} reps at ${lastW}. Go heavier if you can, or do each rep slower (3 seconds down).` };
+      return { w: String(lastW), r: lastR + 1, tip: `You hit ${lastR} reps at ${lastW}. Today: ${lastR + 1} reps.` };
+    }
     if (allHit) {
       const add = lastW >= 135 && /squat|deadlift|leg press/i.test(e.name) ? 10 : 5;
       return { w: String(lastW + add), tip: `You hit every rep at ${lastW}. Today: ${lastW + add}.` };
