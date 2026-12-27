@@ -88,3 +88,34 @@ test('auto scan reply is read and ranked', () => {
   assert.equal(ranked[2].deal.level, 'none');
   assert.equal(L.parseScan('no json here'), null);
 });
+
+test('flip check needs proof before green', () => {
+  const today = Date.parse('2026-12-27');
+  const good = { name: 'Lugia', tag_yen: 3000, usd: 40, sure: true, tag_sure: true, comp_kind: 'sold', comp_count: 6, comp_date: '2026-12-20' };
+  const f = L.flipCheck(good, 150, { feePct: 15, shipUsd: 1, marginPct: 25 }, today);
+  assert.equal(f.level, 'green');
+  assert.equal(Math.round(f.net * 100), 3300);
+  assert.equal(f.maxYen, 3960);
+  assert.deepEqual(f.why, []);
+  assert.equal(L.flipCheck({ ...good, comp_count: 1 }, 150, {}, today).level, 'yellow');
+  assert.equal(L.flipCheck({ ...good, tag_sure: false }, 150, {}, today).level, 'yellow');
+  assert.equal(L.flipCheck({ ...good, comp_kind: 'listing' }, 150, {}, today).level, 'yellow');
+  assert.equal(L.flipCheck({ ...good, comp_date: '2026-06-01' }, 150, {}, today).level, 'yellow');
+  assert.equal(L.flipCheck({ ...good, tag_yen: 9000 }, 150, {}, today).level, 'red');
+  assert.equal(L.flipCheck({ ...good, usd: null }, 150, {}, today).level, 'none');
+  assert.equal(L.flipCheck({ name: 'x', tag_yen: 3000, usd: 40, comp_kind: 'you', sure: true }, 150, {}, today).level, 'green');
+  const order = L.rankFlip([{ ...good, tag_yen: 9000 }, good, { ...good, usd: null }], 150, {}, today).map(r => r.flip.level);
+  assert.deepEqual(order, ['green', 'red', 'none']);
+});
+
+test('boxes and rates are cleaned', () => {
+  assert.deepEqual(L.cleanBox([0.1, 0.2, 0.3, 0.4]), [0.1, 0.2, 0.3, 0.4]);
+  assert.equal(L.cleanBox([100, 200, 50, 50]), null);
+  assert.equal(L.cleanBox(null), null);
+  assert.deepEqual(L.cleanBox([0.9, 0.9, 0.5, 0.5]).map(v => Math.round(v * 10) / 10), [0.9, 0.9, 0.1, 0.1]);
+  const r = L.parseScan('```json\n{"cards":[{"name":"A","tag_yen":1000,"box":[0.1,0.1,0.2,0.3],"tag_sure":false,"comp_kind":"sold","comp_count":4,"comp_date":"2026-12-01"}],"unreadable":0}\n```');
+  assert.equal(r.cards[0].tag_sure, false);
+  assert.equal(r.cards[0].comp_count, 4);
+  assert.deepEqual(L.readRate({ base: 'USD', date: '2026-12-24', rates: { JPY: 156.123 } }), { rate: 156.12, date: '2026-12-24' });
+  assert.equal(L.readRate({ rates: {} }), null);
+});

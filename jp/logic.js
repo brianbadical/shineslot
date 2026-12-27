@@ -132,6 +132,8 @@
       name: String(c.name || ''), set: String(c.set || ''), number: String(c.number || ''), tag_yen: num(c.tag_yen),
       condition: String(c.condition || ''), where: String(c.where || ''), count: Math.max(1, Math.round(num(c.count) || 1)),
       usd: num(c.usd), source: String(c.source || ''), url: String(c.url || ''), sure: c.sure !== false, note: String(c.note || ''),
+      box: cleanBox(c.box), tag_sure: c.tag_sure === undefined ? null : c.tag_sure !== false,
+      comp_kind: ['sold', 'listing', 'guide', 'you'].includes(c.comp_kind) ? c.comp_kind : '', comp_count: num(c.comp_count), comp_date: /^\d{4}-\d{2}(-\d{2})?$/.test(String(c.comp_date || '')) ? String(c.comp_date) : '',
     }));
     return { cards, unreadable: Math.max(0, Math.round(Number(o.unreadable) || 0)) };
   }
@@ -140,6 +142,59 @@
     return caseOrder((cards || []).map(card => ({ card, deal: dealCheck(card.tag_yen, rate, card.usd ? [{ usd: card.usd, label: 'Japanese card' }] : []) })));
   }
 
-  const api = { findSetId, cleanNumber, findLocalId, seriesPrefix, rankMatches, usdMarket, eurTrend, money, soldLink, pcLink, jpQuery, enQuery, englishName, dealCheck, yen, caseOrder, cardLabel, filterCards, parseScan, rankScan };
+  // [left, top, width, height] as parts of the photo (0 to 1). null when missing or nonsense.
+  function cleanBox(b) {
+    if (!Array.isArray(b) || b.length !== 4) return null;
+    let [x, y, w, h] = b.map(Number);
+    if (![x, y, w, h].every(isFinite)) return null;
+    if (Math.max(x, y, w, h) > 1.5) return null; // pixels, not parts
+    x = Math.min(Math.max(x, 0), 1); y = Math.min(Math.max(y, 0), 1);
+    w = Math.min(w, 1 - x); h = Math.min(h, 1 - y);
+    return w > 0.005 && h > 0.005 ? [x, y, w, h] : null;
+  }
+
+  // Can he flip it? usd = what the Japanese card SELLS for in the US. Fees and shipping come off,
+  // and the most he should pay keeps his target profit (as a part of what he paid).
+  // Green only with enough proof: sure of the card and its tag, a sold price, 3+ sales, under 90 days old.
+  const FLIP_DEFAULT = { feePct: 15, shipUsd: 1, marginPct: 25 };
+  function flipCheck(card, rate, opts, today) {
+    const o = Object.assign({}, FLIP_DEFAULT, opts || {});
+    const r = Number(rate) || 150, y = Number(card.tag_yen) || 0, usd = Number(card.usd) || 0;
+    const tagUsd = y > 0 ? y / r : null;
+    if (!usd) return { tagUsd, net: null, profit: null, maxYen: null, level: 'none', why: ['No US sold price found'].concat(card.sure === false ? ['Not sure which card'] : []) };
+    const net = usd * (1 - o.feePct / 100) - o.shipUsd;
+    const maxYen = net > 0 ? Math.floor(net / (1 + o.marginPct / 100) * r / 10) * 10 : 0;
+    const profit = tagUsd != null ? net - tagUsd : null;
+    const why = [];
+    if (card.sure === false) why.push('Not sure which card');
+    if (card.tag_sure === false) why.push('Not sure this tag is this card\'s');
+    if (card.tag_sure == null && card.comp_kind !== 'you') why.push('Tag match not checked');
+    if (card.comp_kind !== 'you') {
+      if (card.comp_kind && card.comp_kind !== 'sold') why.push('Price is from ' + (card.comp_kind === 'listing' ? 'listings' : 'a price guide') + ', not sales');
+      else if (!card.comp_kind) why.push('Not known if the price is from sales');
+      if (!(card.comp_count >= 3)) why.push(card.comp_count ? 'Only ' + card.comp_count + ' sale' + (card.comp_count === 1 ? '' : 's') : 'Number of sales unknown');
+      const d = card.comp_date ? Date.parse(card.comp_date.length === 7 ? card.comp_date + '-01' : card.comp_date) : NaN;
+      if (!isFinite(d)) why.push('Price date unknown');
+      else if ((Number(today) || Date.now()) - d > 90 * 864e5) why.push('Price is over 90 days old');
+    }
+    if (tagUsd == null) return { tagUsd, net, profit, maxYen, level: 'none', why: ['Tag price not read'].concat(why) };
+    let level = profit < 0 ? 'red' : y <= maxYen ? (why.length ? 'yellow' : 'green') : 'yellow';
+    if (level === 'yellow' && y > maxYen && !why.length) why.push('Profit under your ' + o.marginPct + '% target');
+    return { tagUsd, net, profit, maxYen, level, why };
+  }
+  // Shortlist order: good buys first, then by profit
+  const LEVEL_ORDER = { green: 0, yellow: 1, red: 2, none: 3 };
+  function rankFlip(cards, rate, opts, today) {
+    return (cards || []).map((card, i) => ({ card, i, flip: flipCheck(card, rate, opts, today) }))
+      .sort((a, b) => LEVEL_ORDER[a.flip.level] - LEVEL_ORDER[b.flip.level] || (b.flip.profit == null ? -1e9 : b.flip.profit) - (a.flip.profit == null ? -1e9 : a.flip.profit));
+  }
+  // Yen rate from a free rate site's reply (frankfurter.dev or open.er-api.com). null if not there.
+  function readRate(j) {
+    const v = j && j.rates && Number(j.rates.JPY);
+    if (!(v > 1)) return null;
+    return { rate: Math.round(v * 100) / 100, date: String(j.date || (j.time_last_update_utc ? new Date(j.time_last_update_utc).toISOString().slice(0, 10) : '')) };
+  }
+
+  const api = { findSetId, cleanNumber, findLocalId, seriesPrefix, rankMatches, usdMarket, eurTrend, money, soldLink, pcLink, jpQuery, enQuery, englishName, dealCheck, yen, caseOrder, cardLabel, filterCards, parseScan, rankScan, cleanBox, flipCheck, rankFlip, readRate, FLIP_DEFAULT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.JPLogic = api;
 })(this);

@@ -4,21 +4,21 @@
 const CASE_KEY = 'jp-case', RATE_KEY = 'jp-yen';
 const scan = { photo: null, box: null, crop: null, thumb: null, yen: '', poke: '', cands: null, enCands: null, item: null };
 let caseList = load(CASE_KEY, []);
-let yenRate = load(RATE_KEY, 150);
+let yenRate = load(RATE_KEY, 150), rateDate = load('jp-yen-date', '');
 
 // Only a Japanese card's own price counts for the verdict. English prices can be 5x higher
 // (Dark Typhlosion: about $41 Japanese vs $211 English), so they are shown as info only.
 function jpRefs(it) { return (it.refs || []).filter(r => r && !/English/.test(r.label)); }
 
 function scanHtml() {
-  let h = '<div class="quick rate"><label for="rate">Yen for $1</label><input id="rate" inputmode="decimal" value="' + esc(yenRate) + '"><span class="hint">Check today\'s rate and change it if needed.</span></div>';
+  let h = '<div class="quick rate"><label for="rate">Yen for $1</label><input id="rate" inputmode="decimal" value="' + esc(yenRate) + '"><button class="mini" type="button" id="fx">Get today\'s rate</button><span class="hint">' + (rateDate ? 'Rate from ' + esc(rateDate) + '. ' : 'Check today\'s rate. ') + 'You can type your own.</span></div>';
   if (scan.item) h += dealHtml(scan.item);
   else if (scan.crop) h += detailsHtml();
   else if (scan.photo) h += autoBlock() + '<p class="hint">Or <b>drag a box</b> around one card and its price tag.</p><div class="shot"><canvas id="cv"></canvas></div>' +
     '<button class="big ghost" id="newphoto">Use a different photo</button>';
   else h += '<label class="big photo">Take or choose a photo<input id="file" type="file" accept="image/*" hidden></label>' +
     '<p class="hint">Get close enough that the ¥ price tags are sharp. One shelf at a time works best.</p>' + (auto.run || auto.err ? autoBlock() : '');
-  h += keyHtml() + caseHtml() + pastRunsHtml();
+  h += flipHtml() + listHtml() + keyHtml() + caseHtml() + pastRunsHtml();
   return h;
 }
 
@@ -86,6 +86,13 @@ function drawPhoto() {
     g.strokeStyle = { good: '#4ade80', fair: '#ffcb05', high: '#f87171', none: '#a3a8b5' }[it.deal.level]; g.lineWidth = 3;
     g.strokeRect(it.box.x * s, it.box.y * s, it.box.w * s, it.box.h * s);
   });
+  // cards auto scan found in this photo, colored by verdict and numbered by list order
+  if (auto.run && auto.run.photoId === scan.photoId) L.rankFlip(auto.run.cards, yenRate, flipOpts).forEach((r, n) => {
+    const b = r.card.box; if (!b) return;
+    const col = { green: '#4ade80', yellow: '#ffcb05', red: '#f87171', none: '#a3a8b5' }[r.flip.level];
+    g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(b[0] * cv.width, b[1] * cv.height, b[2] * cv.width, b[3] * cv.height);
+    g.fillStyle = col; g.fillRect(b[0] * cv.width, b[1] * cv.height, 22, 20); g.fillStyle = '#14161c'; g.font = 'bold 14px sans-serif'; g.fillText(String(n + 1), b[0] * cv.width + 4, b[1] * cv.height + 15);
+  });
   if (scan.box) { g.strokeStyle = '#60a5fa'; g.lineWidth = 3; g.setLineDash([8, 6]); g.strokeRect(scan.box.x * s, scan.box.y * s, scan.box.w * s, scan.box.h * s); g.setLineDash([]); }
 }
 
@@ -147,8 +154,15 @@ function wireScan() {
   wireAuto();
   const rate = $('#rate'); rate.onchange = () => {
     const v = Number(rate.value); if (!(v > 1)) return toast('Type how many yen make $1, like 150');
-    yenRate = v; store(RATE_KEY, v);
+    yenRate = v; store(RATE_KEY, v); rateDate = ''; store('jp-yen-date', '');
     caseList.forEach(it => it.deal = L.dealCheck(it.yen, yenRate, jpRefs(it))); store(CASE_KEY, caseList); render();
+  };
+  const fx = $('#fx'); if (fx) fx.onclick = async () => {
+    fx.textContent = 'Getting…';
+    for (const u of ['https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY', 'https://open.er-api.com/v6/latest/USD']) {
+      try { const got = L.readRate(await (await fetch(u)).json()); if (got) { yenRate = got.rate; rateDate = got.date || new Date().toISOString().slice(0, 10); store(RATE_KEY, yenRate); store('jp-yen-date', rateDate); caseList.forEach(it => it.deal = L.dealCheck(it.yen, yenRate, jpRefs(it))); store(CASE_KEY, caseList); toast('¥' + yenRate + ' for $1'); return render(); } } catch (e) { }
+    }
+    fx.textContent = 'Get today\'s rate'; toast(navigator.onLine ? 'Could not get the rate. Type it instead.' : 'No signal. Type the rate instead.');
   };
   const f = $('#file'); if (f) f.onchange = () => f.files[0] && openPhoto(f.files[0]);
   const np = $('#newphoto'); if (np) np.onclick = () => { scan.photo = null; scan.box = null; render(); };
