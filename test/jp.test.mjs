@@ -92,7 +92,7 @@ test('auto scan reply is read and ranked', () => {
 const TODAY = Date.parse('2026-12-27T12:00:00Z');
 const RATE = { rate: 150, date: '2026-12-27' };
 const OPTS = { feePct: 15, shipUsd: 1, marginPct: 25 };
-const sale = (n, usd = 40, date = '2026-12-20', extra = {}) => ({ usd, currency: 'USD', date, url: 'https://www.ebay.com/itm/' + (100000000000 + n), grade: 'ungraded', ...extra });
+const sale = (n, usd = 40, date = '2026-12-20', extra = {}) => ({ usd, currency: 'USD', date, url: 'https://www.ebay.com/itm/' + (100000000000 + n), grade: 'ungraded', ok: true, ...extra });
 const GOOD = () => ({ name: 'Lugia', set: 'Neo 1', number: '009', variant: 'holo, unlimited', tag_yen: 3000, condition: '状態A', box: [0.1, 0.1, 0.2, 0.3],
   sure: true, tag_sure: true, comps: [sale(1, 38), sale(2, 40), sale(3, 42), sale(4, 41)], owner: {} });
 const lv = (c, r = RATE) => L.flipCheck(c, r, OPTS, TODAY);
@@ -118,10 +118,12 @@ test('Dot case 1: sure missing or not a real true never makes green', () => {
 });
 
 test('Dot case 2: future, old, malformed or missing sale dates do not count', () => {
-  for (const d of ['2027-12-27', '2026-06-01', '2026-13-40', '', '12/20/2026']) {
+  for (const d of ['2027-12-27', '2026-12-28', '2026-06-01', '2026-13-40', '', '12/20/2026']) {
     const c = { ...GOOD(), comps: [sale(1, 40, d), sale(2, 40, d), sale(3, 40, d)] };
-    assert.equal(lv(c).level, 'none', d); // no proven price, no other price
+    assert.notEqual(lv(c).level, 'green', d);
+    assert.equal(L.compsCheck(c, TODAY).n, 0, d);
   }
+  assert.equal(L.compsCheck({ ...GOOD(), comps: [sale(1, 40, '2026-12-27')] }, TODAY).n, 1); // today is fine
 });
 
 test('Dot case 3: the model cannot claim the owner checked it', () => {
@@ -135,7 +137,7 @@ test('Dot case 4: no valid or fresh rate means no green, never a silent 150', ()
   for (const r of [null, { rate: null, date: '2026-12-27' }, { rate: 0 }, { rate: 'abc', date: '2026-12-27' }]) {
     const f = lv(GOOD(), r); assert.equal(f.level, 'none'); assert.equal(f.tagUsd, null);
   }
-  for (const d of ['', '2026-12-01', '2027-01-05']) assert.equal(lv(GOOD(), { rate: 150, date: d }).level, 'yellow', d);
+  for (const d of ['', '2026-12-01', '2027-01-05', '2026-12-28']) assert.equal(lv(GOOD(), { rate: 150, date: d }).level, 'yellow', d);
 });
 
 test('Dot case 5: red only on proven sales, never on listings or guide prices', () => {
@@ -151,10 +153,10 @@ test('sales must be USD, eBay item pages, same grade, not repeated, not outliers
   const cc = L.compsCheck(c, TODAY);
   assert.equal(cc.n, 2); assert.equal(cc.outliers, 1);
   assert.deepEqual(cc.dropped.sort(), ['different grade', 'listed twice', 'no eBay item link', 'not in US dollars']);
-  assert.equal(lv(c).level, 'none'); // 2 sales are not proof, and there is no other price
+  assert.equal(lv(c).level, 'yellow'); // 2 sales are not proof; their middle is only a hint
   // a slab needs sales of the same grade
   const slab = { ...GOOD(), condition: 'PSA 10' };
-  assert.equal(lv(slab).level, 'none'); // raw sales don't price a slab
+  assert.notEqual(lv(slab).level, 'green'); // raw sales don't price a slab
   slab.comps = [1, 2, 3].map(n => sale(n, 40, '2026-12-20', { grade: 'PSA 10' }));
   assert.equal(lv(slab).level, 'green');
   assert.equal(L.ebayItem('https://www.ebay.com/itm/Lugia-Neo/123456789012?x=1'), '123456789012');
@@ -193,8 +195,37 @@ test('boxes and rates are cleaned', () => {
   assert.equal(L.readRate({ rates: {} }), null);
 });
 
-test('worst-case scan cost is bounded by the limits', () => {
-  const lim = { searches: 5, fetches: 2, searchTok: 6000, fetchTok: 4000, baseTok: 4000, maxTokens: 6000 };
-  const c = L.worstCaseUsd({ inUsd: 2, outUsd: 10 }, lim);
-  assert.ok(c > 0.5 && c < 0.8, String(c));
+
+test("Dot review 2: unrelated, unconfirmed or fake sales and unknown condition never make green", () => {
+  const dot = { name: 'Pikachu', set: 'SV2a', number: '173', variant: 'Japanese holo', tag_yen: 3000, condition: 'unknown', box: [0.1, 0.1, 0.2, 0.2],
+    sure: true, tag_sure: true, owner: {},
+    comps: [1, 2, 3].map(n => ({ usd: 40, currency: 'USD', date: '2026-12-27', url: 'https://www.ebay.com/itm/1234567890' + n, grade: 'raw', title: 'English nonholo unrelated listing—not sold' })) };
+  const parsed = L.parseScan('```json\n' + JSON.stringify({ cards: [{ ...dot, comps: dot.comps.map(x => ({ ...x, ok: true })) }], unreadable: 0 }) + '\n```').cards[0];
+  assert.ok(parsed.comps.every(x => x.ok === false)); // the model can't mark sales checked
+  assert.notEqual(lv(parsed).level, 'green');
+  assert.ok(lv(parsed).why.includes('Condition unknown'));
+  assert.equal(L.compsCheck(dot, TODAY).n, 0); // 11-digit ids are not eBay item numbers
+  // real-looking ids, a real condition, but the owner hasn't opened the sales: still not green
+  const ids = { ...dot, condition: '状態A', comps: [1, 2, 3].map(n => sale(n, 40, '2026-12-27', { ok: false, title: 'Pikachu 173/165 SV2a Japanese' })) };
+  const f = lv(ids); assert.equal(f.level, 'yellow'); assert.ok(f.why.some(w => /Open and confirm 3 more/.test(w))); assert.equal(f.basis, 'unconfirmed');
+  // titles that say English, not sold, or another number are dropped even if ticked
+  const bad = { ...ids, comps: [sale(1, 40, '2026-12-27', { title: 'Pikachu 173 English' }), sale(2, 40, '2026-12-27', { title: 'Pikachu 173 not sold' }), sale(3, 40, '2026-12-27', { title: 'Pikachu 098 SV2a Japanese' })] };
+  assert.deepEqual(L.compsCheck(bad, TODAY).dropped.sort(), ['title has another card number', 'title says English', 'title says not sold']);
+  // owner ticks can't stand in for a missing print or condition
+  const blank = { ...ids, set: '', number: '', variant: '', condition: '', owner: { card: true, tag: true, cond: true }, comps: [1, 2, 3].map(n => sale(n, 40)) };
+  const fb = lv(blank); assert.notEqual(fb.level, 'green'); assert.ok(fb.why.includes('Condition unknown')); assert.ok(fb.why.some(w => /Exact print/.test(w)));
+  // the same card with confirmed sales is green
+  assert.equal(lv({ ...ids, comps: [1, 2, 3].map(n => sale(n, 40, '2026-12-27', { title: 'Pikachu 173/165 SV2a Japanese' })) }).level, 'green');
+});
+
+test('condition must be a real one', () => {
+  for (const c of ['unknown', '', '?', 'n/a', 'good', 'used']) assert.equal(L.condClass(c), null, c);
+  assert.equal(L.condClass('状態A'), 'raw A'); assert.equal(L.condClass('状態B'), 'raw B'); assert.equal(L.condClass('NM'), 'raw A');
+  assert.equal(L.condClass('HP'), 'raw C'); assert.equal(L.condClass('PSA 10'), 'PSA 10');
+});
+
+test('one scan stays under the 50 cent cap on the cheaper model', () => {
+  const lim = { searches: 3, fetches: 1, searchTok: 6000, fetchTok: 3000, baseTok: 4000, maxTokens: 8000 };
+  assert.ok(L.worstCaseUsd({ inUsd: 2, outUsd: 10 }, lim) <= 0.5);
+  assert.ok(L.worstCaseUsd({ inUsd: 4, outUsd: 20 }, lim) > 0.5); // Opus is blocked by the cap
 });

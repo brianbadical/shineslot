@@ -38,18 +38,22 @@ Each scan shows what it cost. The drag-a-box tool still works without a key.
 
 ### Shortlist (Tokyo update): fails closed
 - Each card found gets a close-up, a numbered colored box on the photo, and a verdict:
-  **Good buy**, **Check it** (with the reasons, plus "looks cheap/high" as an unproven hint), **Skip** (a proven loss), **No sold price**.
-- **Good buy needs all of:** the exact print (set, number, version) with `sure: true` (a real true, nothing else), the tag pairing
-  (`tag_sure: true` plus a box), a known condition, 3+ eBay **sold** item pages (`ebay.com/itm/<number>`) in USD, same grade,
-  dated in the last 90 days and not in the future, today's yen rate (dated within 3 days), the tag at or under the max price,
-  and profit that survives 5 more points of fees and $2 more shipping. Cards over $300 also need the owner's own checks.
-- Value = the lower middle of the matching sales after dropping repeats and outliers (under half or over double the middle).
-  PriceCharting and listing prices are shown only as hints. The model cannot mark anything as checked by the owner.
-- Tap a card: big close-up, the sales used (links), what was not counted and why, edit the print, condition and tag,
-  tick what you checked yourself, add your own estimate (shown, never green), or add it to the shopping list.
-  Changing the card clears its sales.
-- Cost: one request per scan, no retries, no fallback model, 5 searches and 2 page fetches. Auto scan is **off** until you set
-  "Most one scan may cost", and won't start if the worst case for the chosen model is over it (about $0.75 Sonnet, $1.44 Opus).
-  For a cap Claude enforces, set a monthly spend limit on the key at platform.claude.com.
+  **Good buy**, **Check it** (with the reasons; "looks cheap" cards come first), **Skip** (a proven loss), **No sold price**.
+- **A sale counts only after you open it and tick it** ("Sold, this exact card and version, same or worse condition, this price
+  and date"). The app can't open eBay itself, so what Claude reports is never proof on its own, and nothing in Claude's reply
+  can mark a sale or a card as checked. Before you tick it, a sale must also be: an eBay item page with a 12-digit item number,
+  in USD, the same grade (raw for raw), dated in the last 90 days and not after today, not listed twice, and its title must not
+  say English, not sold, or show another card number.
+- **Good buy needs all of:** set, number and version written down, plus Claude's `sure: true` or your tick (a tick can't
+  replace a missing print); `tag_sure: true` with a box, or your tick; a real condition (状態A/B/C, NM/LP/MP/HP, or a grade like
+  PSA 10; "unknown" or blank fails, and a tick can't replace it); 3+ confirmed sales; a yen rate dated today or up to 3 days
+  ago (never after today); the tag at or under the max price; profit that survives 5 more points of fees and $2 more shipping.
+  Over $300 also needs all three of your ticks.
+- Value = lower middle of the confirmed sales after dropping outliers. Unconfirmed sales, PriceCharting and your own estimate
+  are shown as hints only.
+- Changing the card clears its sales; changing the condition un-ticks them; changing the tag un-ticks the tag pairing.
+- Cost: auto scan is **off** until you set "Most one scan may cost", which can't be over $0.50. One request, no retries, no
+  fallback model, 3 searches, 1 page fetch. Highest cost is about $0.32 on Sonnet; Opus can go over $0.50, so it is blocked.
+  That figure assumes search results of at most 6,000 tokens each; for a cap Claude enforces, set a spend limit on the key.
 - "Get today's rate" uses frankfurter.dev (free, no key), then open.er-api.com. A typed rate counts as today's.
 - No signal: a check-by-hand list shows. Past scans and the shopping list still open.

@@ -9,10 +9,11 @@ const MODELS = {
 };
 // Hard limits for one scan: one request, no retries, no fallback model, few lookups.
 // Search result size is the one number the app can't force; 6,000 tokens each is a generous guess.
-const LIMITS = { searches: 5, fetches: 2, searchTok: 6000, fetchTok: 4000, baseTok: 4000, maxTokens: 10000 };
+const LIMITS = { searches: 3, fetches: 1, searchTok: 6000, fetchTok: 3000, baseTok: 4000, maxTokens: 8000 };
+const CAP_USD = 0.5; // Brian's most for one scan
 const BUDGET_KEY = 'jp-budget';
 function worstCase(model) { return L.worstCaseUsd(MODELS[model], LIMITS); }
-function budget() { const b = Number(load(BUDGET_KEY, 0)); return b > 0 ? b : 0; }
+function budget() { const b = Number(load(BUDGET_KEY, 0)); return b > 0 ? Math.min(b, CAP_USD) : 0; }
 const PRICE_SITES = ['pricecharting.com', 'ebay.com', 'getcollectr.com'];
 const SEARCH_USD = 0.01; // web search is $10 per 1,000 searches
 const PIN_KEY = 'jp-pin', FLIP_KEY = 'jp-flip', LIST_KEY = 'jp-list';
@@ -25,6 +26,7 @@ function normCard(c) {
   if (!Array.isArray(c.comps)) c.comps = [];
   if (c.guide_usd == null && c.usd) c.guide_usd = c.usd;
   c.sure = c.sure === true && !!c.variant; c.tag_sure = c.tag_sure === true;
+  if (!c.owner.at) c.comps.forEach(x => { x.ok = false; }); // never trust a check the owner didn't make in this app
   return c;
 }
 autoRuns.forEach(r => (r.cards || []).forEach(normCard));
@@ -42,7 +44,7 @@ const AUTO_PROMPT = () => 'This is a photo of a Japanese card shop display case.
   '- sure: true only if you are certain of name, set, number AND variant; otherwise false;\n' +
   '- tag_sure: true only if it is clear this tag belongs to this card; false when glare, overlapping tags or the layout make it unclear. Never guess a pairing.\n' +
   '2. Prices. You have only ' + LIMITS.searches + ' web searches and ' + LIMITS.fetches + ' page fetches in total, so spend them on the cards that look most underpriced and leave the rest empty.\n' +
-  '- comps: up to 5 individual eBay SOLD sales of this exact Japanese card, same variant, same grade (ungraded sales for a raw card), each ' +
+  '- comps: up to 4 individual eBay SOLD sales of this exact Japanese card, same variant, same grade (ungraded sales for a raw card), each ' +
   '{"usd": number, "currency": "USD", "date": "YYYY-MM-DD" (the sale date), "url": "https://www.ebay.com/itm/<item number>", "grade": "ungraded" or the grade, "title": the listing title}. ' +
   'Only sales you actually saw with their price and date. No asking prices, no English cards, no price guides.\n' +
   '- guide_usd: the PriceCharting price for the Japanese card (ungraded, or the matching grade), with source and url of that page; null if not looked up.\n' +
@@ -96,7 +98,8 @@ async function autoScan() {
   const key = autoKey(), model = autoModel(), worst = worstCase(model);
   if (!key) { auto.err = 'Add your Claude key first (below).'; return render(); }
   if (!navigator.onLine) { auto.err = 'No signal. Use the check-by-hand list below, and scan when you have signal.'; return render(); }
-  if (!(budget() >= worst)) { auto.err = 'Auto scan is off. One scan can cost up to about ' + L.money(worst) + ' with this setting. Set a limit of at least that below to turn it on.'; return render(); }
+  if (worst > CAP_USD) { auto.err = MODELS[model].label + ' can cost more than ' + L.money(CAP_USD) + ' a scan, so it is not allowed. Pick Cheaper below.'; return render(); }
+  if (!(budget() >= worst)) { auto.err = 'Auto scan is off. One scan can cost up to about ' + L.money(worst) + '. Set a limit of at least that (up to ' + L.money(CAP_USD) + ') below to turn it on.'; return render(); }
   auto.busy = true; auto.err = ''; auto.step = 'Reading the case and checking prices… (up to a few minutes)'; render();
   try {
     const { default: Anthropic } = await import(SDK_URL);
@@ -149,7 +152,8 @@ const FLIP_BADGE = { green: ['ok', 'Good buy'], yellow: ['maybe', 'Check it'], r
 const SITE_RE = /^https:\/\/([a-z0-9-]+\.)*(pricecharting\.com|ebay\.com|getcollectr\.com)\//i;
 function rateInfo() { return { rate: yenRate, date: rateDate }; }
 function valueText(c, f) {
-  if (f.basis === 'sold') return 'Sold ' + L.money(f.value) + ' (lower middle of ' + f.comps.n + ' eBay sales, last ' + 90 + ' days)';
+  if (f.basis === 'sold') return 'Sold ' + L.money(f.value) + ' (lower middle of ' + f.comps.n + ' eBay sales you confirmed, last 90 days)';
+  if (f.basis === 'unconfirmed') return 'eBay sales ' + L.money(f.value) + ' (found by Claude, not confirmed yet)';
   if (f.basis === 'yours') return 'Your estimate ' + L.money(f.value) + ' (not proof)';
   if (f.basis === 'guide') {
     const url = SITE_RE.test(c.url || '') ? c.url : '';
@@ -162,7 +166,7 @@ function autoHtml(run) {
   const n = { green: 0, yellow: 0 }; rows.forEach(r => { if (n[r.flip.level] != null) n[r.flip.level]++; });
   let h = '<div class="quick"><h3 style="margin-top:0">' + rows.length + ' card' + (rows.length === 1 ? '' : 's') + ' found: ' + n.green + ' good buy' + (n.green === 1 ? '' : 's') + ', ' + n.yellow + ' to check</h3>' +
     '<p class="hint">' + (run.partial ? '<b>This scan stopped at its limit, so some cards may be missing.</b> ' : '') + (run.unreadable ? run.unreadable + ' tag' + (run.unreadable === 1 ? '' : 's') + ' too blurry to read. ' : '') +
-    'Good buy only when the exact card, its tag, its condition, 3+ matching eBay sales from the last 90 days and today\'s rate all check out, with room to spare on fees. Anything less is Check it. Tap a card to zoom in or fix it.' +
+    'Good buy only when the exact card, its tag, a real condition, today\'s rate and 3+ eBay sales from the last 90 days that you opened and confirmed all check out, with room to spare on fees. Anything less is Check it. "Looks cheap" cards are listed first: tap one to check its sales.' +
     (run.cost != null ? ' This scan cost about ' + L.money(run.cost) + '.' : '') + '</p>';
   h += rows.map(r => {
     const b = FLIP_BADGE[r.flip.level], c = r.card, f = r.flip, open = auto.open === r.i;
@@ -176,18 +180,19 @@ function autoHtml(run) {
     if (open) {
       const big = run.photoId && run.photoId === scan.photoId && c.box ? cropData(c.box, 900) : c.crop;
       const q = [c.name, c.number, 'japanese'].filter(Boolean).join(' '), own = c.owner || {};
-      const sales = f.comps.n ? '<p class="hint">Sales used: ' + (c.comps || []).filter(x => L.ebayItem(x.url)).slice(0, 5).map(x =>
-        '<a target="_blank" rel="noopener" href="https://www.ebay.com/itm/' + L.ebayItem(x.url) + '">' + esc(x.date) + ' ' + L.money(Number(x.usd)) + '</a>').join(', ') + '. Open them to check they are the same card.</p>' : '';
+      const sales = (c.comps || []).map((x, k) => L.ebayItem(x.url) ? '<label class="tick"><input type="checkbox" data-sale="' + k + '"' + (x.ok ? ' checked' : '') + '><span><a target="_blank" rel="noopener" href="https://www.ebay.com/itm/' + L.ebayItem(x.url) + '">' +
+        esc(x.date) + ' · ' + L.money(Number(x.usd)) + (x.grade && L.gradeOf(x.grade) !== 'raw' ? ' · ' + esc(L.gradeOf(x.grade)) : '') + '</a> ' + esc(x.title || '') + '</span></label>' : '').join('');
+      const salesBox = sales ? '<p class="hint"><b>Open each sale.</b> Tick it only if it says Sold, it\'s this exact card and version, in the same or worse condition, at this price and date.</p>' + sales : '';
       const drop = f.comps.dropped.length ? '<p class="hint">Sales not counted: ' + esc(f.comps.dropped.join(', ')) + (f.comps.outliers ? ', ' + f.comps.outliers + ' far from the rest' : '') + '.</p>' : '';
-      row += '<div class="afix">' + (big ? '<div class="crop"><img src="' + big + '" alt="Close-up of this card"></div>' : '<p class="hint">No close-up for this card.</p>') + sales + drop +
+      row += '<div class="afix">' + (big ? '<div class="crop"><img src="' + big + '" alt="Close-up of this card"></div>' : '<p class="hint">No close-up for this card.</p>') + salesBox + drop +
         '<label>Card</label><input id="fxname" value="' + esc(c.name) + '">' +
         '<div class="stack"><div><label>Set</label><input id="fxset" value="' + esc(c.set) + '"></div><div><label>Number</label><input id="fxnum" value="' + esc(c.number) + '"></div></div>' +
         '<div class="stack"><div><label>Version</label><input id="fxvar" value="' + esc(c.variant) + '" placeholder="1st Edition holo"></div><div><label>Condition</label><input id="fxcond" value="' + esc(c.condition) + '" placeholder="状態A or PSA 10"></div></div>' +
         '<div class="stack"><div><label>Tag (¥)</label><input id="fxyen" inputmode="numeric" value="' + esc(c.tag_yen || '') + '"></div><div><label>Your estimate ($)</label><input id="fxmine" inputmode="decimal" value="' + esc(own.myPrice || '') + '"></div></div>' +
-        '<label class="tick"><input type="checkbox" id="okcard"' + (own.card ? ' checked' : '') + '> I checked the exact card: set, number and version</label>' +
+        '<label class="tick"><input type="checkbox" id="okcard"' + (own.card ? ' checked' : '') + '> I checked the exact card: the set, number and version above are right</label>' +
         '<label class="tick"><input type="checkbox" id="oktag"' + (own.tag ? ' checked' : '') + '> I checked this tag belongs to this card</label>' +
-        '<label class="tick"><input type="checkbox" id="okcond"' + (own.cond ? ' checked' : '') + '> I checked the condition</label>' +
-        '<p class="hint">Your estimate is shown but never makes a Good buy. Only real eBay sales do.</p>' +
+        '<label class="tick"><input type="checkbox" id="okcond"' + (own.cond ? ' checked' : '') + '> I checked the condition above is right</label>' +
+        '<p class="hint">Condition: 状態A/B/C, NM/LP/MP/HP, or a grade like PSA 10. Your estimate is shown but never makes a Good buy. Only eBay sales you confirmed do.</p>' +
         '<button class="big" type="button" id="fxsave" data-i="' + r.i + '">Save</button>' +
         '<div class="stack"><a class="big ghost" target="_blank" rel="noopener" href="' + esc(L.pcLink(q)) + '">PriceCharting</a><a class="big ghost" target="_blank" rel="noopener" href="' + esc(L.soldLink(q)) + '">eBay sold</a></div>' +
         '<button class="big ghost" type="button" id="fxlist" data-i="' + r.i + '">Add to shopping list</button>' + CHECKLIST + '</div>';
@@ -222,9 +227,9 @@ function keyHtml() {
     '<p class="hint">Auto scan uses your own Claude account. Make a key at <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a> (API keys). ' +
     'The key is saved only on this phone. Each scan shows what it cost, usually well under $1.</p>' +
     '<label for="ckey">Claude key</label><input id="ckey" type="password" autocomplete="off" placeholder="' + (has ? 'Saved. Paste a new one to change it' : 'sk-ant-…') + '">' +
-    '<label for="cbudget">Most one scan may cost ($)</label><input id="cbudget" inputmode="decimal" value="' + (budget() || '') + '" placeholder="Off">' +
-    '<p class="hint">Auto scan stays off until this is set. Worst case per scan: about ' + Object.keys(MODELS).map(k => L.money(worstCase(k)) + ' (' + MODELS[k].label + ')').join(', ') +
-    '. Most scans cost less. For a cap Claude itself enforces, also set a monthly spend limit for the key on platform.claude.com.</p>' +
+    '<label for="cbudget">Most one scan may cost ($, up to ' + L.money(CAP_USD) + ')</label><input id="cbudget" inputmode="decimal" value="' + (budget() || '') + '" placeholder="Off">' +
+    '<p class="hint">Auto scan stays off until this is set. One request per scan, no retries. Highest it can cost: ' + Object.keys(MODELS).map(k => MODELS[k].label + ' ' + (worstCase(k) <= CAP_USD ? 'about ' + L.money(worstCase(k)) : 'over ' + L.money(CAP_USD) + ', so not allowed')).join('; ') +
+    ' (an estimate: Claude can\'t be told a dollar limit). For a cap Claude enforces, also set a monthly spend limit on the key at platform.claude.com.</p>' +
     '<label for="cmodel">Reading</label><select id="cmodel">' + Object.keys(MODELS).map(k => '<option value="' + k + '"' + (k === m ? ' selected' : '') + '>' + MODELS[k].label + '</option>').join('') + '</select>' +
     '<label for="cpin">' + (pinSet() ? 'New PIN (leave empty to keep it)' : 'PIN to lock auto scan (4 to 8 numbers)') + '</label><input id="cpin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">' +
     '<button class="big ghost" type="button" id="savekey">Save</button>' + (has ? '<button class="big ghost" type="button" id="delkey">Remove the key from this phone</button>' : '') + '</details>';
@@ -248,7 +253,7 @@ function wireAuto() {
     if (v) store(KEY_KEY, v);
     store(MODEL_KEY, $('#cmodel').value);
     const bv = $('#cbudget').value.trim(), bn = Number(bv.replace(/[^0-9.]/g, ''));
-    if (bv && !(bn > 0 && bn <= 5)) return toast('Set a limit between $0.01 and $5, or leave it empty to keep auto scan off');
+    if (bv && !(bn > 0 && bn <= CAP_USD)) return toast('Set a limit up to ' + L.money(CAP_USD) + ', or leave it empty to keep auto scan off');
     store(BUDGET_KEY, bv ? bn : 0);
     if (pin) { store(PIN_KEY, await pinHash(pin)); pinOk = true; }
     auto.err = ''; toast(pin ? 'Saved. Auto scan now needs your PIN' : v ? 'Key saved on this phone' : 'Saved'); render();
@@ -275,10 +280,10 @@ function wireAuto() {
       c.name = v('#fxname'); c.set = v('#fxset'); c.number = v('#fxnum'); c.variant = v('#fxvar');
       // Claude's sales were for the card it thought this was
       c.sure = false; c.comps = []; c.guide_usd = null; c.source = ''; c.url = '';
-    }
+    } else document.querySelectorAll('[data-sale]').forEach(b => { const x = c.comps[+b.dataset.sale]; if (x) x.ok = b.checked; });
     const newYen = y > 0 ? y : null;
     if (newYen !== c.tag_yen) { c.tag_yen = newYen; c.tag_sure = false; }
-    if (v('#fxcond') !== (c.condition || '')) { c.condition = v('#fxcond'); c.comps = c.comps.filter(x => L.gradeOf(x.grade || 'raw') === L.gradeOf(c.condition)); }
+    if (v('#fxcond') !== (c.condition || '')) { c.condition = v('#fxcond'); c.comps.forEach(x => { x.ok = false; }); } // sales must be re-checked against the new condition
     c.owner = { card: okCard, tag: okTag, cond: okCond, myPrice: mine > 0 ? mine : null, at: Date.now() };
     saveRuns(); auto.open = -1; toast(idChanged ? 'Saved. Its sales were cleared because the card changed.' : 'Saved'); render();
   };
