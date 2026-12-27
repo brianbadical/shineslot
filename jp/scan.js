@@ -11,7 +11,7 @@ let yenRate = load(RATE_KEY, 150), rateDate = load('jp-yen-date', '');
 function jpRefs(it) { return (it.refs || []).filter(r => r && !/English/.test(r.label)); }
 
 function scanHtml() {
-  let h = '<div class="quick rate"><label for="rate">Yen for $1</label><input id="rate" inputmode="decimal" value="' + esc(yenRate) + '"><button class="mini" type="button" id="fx">Get today\'s rate</button><span class="hint">' + (rateDate ? 'Rate from ' + esc(rateDate) + '. ' : 'Check today\'s rate. ') + 'You can type your own.</span></div>';
+  let h = '<div class="quick rate"><label for="rate">Yen for $1</label><input id="rate" inputmode="decimal" value="' + esc(yenRate) + '"><button class="mini" type="button" id="fx">Get today\'s rate</button><span class="hint">' + (L.rateCheck(rateInfo()).fresh ? 'Rate from ' + esc(rateDate) + '.' : '<b>Rate not checked in the last 3 days, so nothing shows as a Good buy.</b> Get it or type today\'s rate.') + '</span></div>';
   if (scan.item) h += dealHtml(scan.item);
   else if (scan.crop) h += detailsHtml();
   else if (scan.photo) h += autoBlock() + '<p class="hint">Or <b>drag a box</b> around one card and its price tag.</p><div class="shot"><canvas id="cv"></canvas></div>' +
@@ -87,7 +87,7 @@ function drawPhoto() {
     g.strokeRect(it.box.x * s, it.box.y * s, it.box.w * s, it.box.h * s);
   });
   // cards auto scan found in this photo, colored by verdict and numbered by list order
-  if (auto.run && auto.run.photoId === scan.photoId) L.rankFlip(auto.run.cards, yenRate, flipOpts).forEach((r, n) => {
+  if (auto.run && auto.run.photoId === scan.photoId) L.rankFlip(auto.run.cards, rateInfo(), flipOpts).forEach((r, n) => {
     const b = r.card.box; if (!b) return;
     const col = { green: '#4ade80', yellow: '#ffcb05', red: '#f87171', none: '#a3a8b5' }[r.flip.level];
     g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(b[0] * cv.width, b[1] * cv.height, b[2] * cv.width, b[3] * cv.height);
@@ -154,7 +154,7 @@ function wireScan() {
   wireAuto();
   const rate = $('#rate'); rate.onchange = () => {
     const v = Number(rate.value); if (!(v > 1)) return toast('Type how many yen make $1, like 150');
-    yenRate = v; store(RATE_KEY, v); rateDate = ''; store('jp-yen-date', '');
+    const d = new Date(); yenRate = v; store(RATE_KEY, v); rateDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); store('jp-yen-date', rateDate);
     caseList.forEach(it => it.deal = L.dealCheck(it.yen, yenRate, jpRefs(it))); store(CASE_KEY, caseList); render();
   };
   const fx = $('#fx'); if (fx) fx.onclick = async () => {

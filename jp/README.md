@@ -36,11 +36,20 @@ and the app lists the cards with "Look closer" at the top (tag is 80% of the Jap
 It uses your own Claude API key (make one at platform.claude.com and add credit). The key is saved only on the phone.
 Each scan shows what it cost. The drag-a-box tool still works without a key.
 
-### Shortlist (Tokyo update)
-- Each card found gets a close-up cut from the photo, a numbered colored box on the photo, and a verdict:
-  **Good buy** (green), **Check it** (yellow), **Skip** (red, a loss after fees), **No sold price**.
-- Green needs all of: sure of the card, sure the tag belongs to it, a US **sold** price, 3+ sales, under 90 days old,
-  and the tag at or under your max price. Anything missing is listed in yellow instead of guessed.
-- Max price = sold price minus fees and shipping, leaving your profit target (Profit settings, saved on the phone).
-- Tap a card to zoom in, fix the name, tag or price by hand, open PriceCharting / eBay sold, or add it to the shopping list.
-- "Get today's rate" pulls the yen rate from frankfurter.dev (free, no key), falling back to open.er-api.com.
+### Shortlist (Tokyo update): fails closed
+- Each card found gets a close-up, a numbered colored box on the photo, and a verdict:
+  **Good buy**, **Check it** (with the reasons, plus "looks cheap/high" as an unproven hint), **Skip** (a proven loss), **No sold price**.
+- **Good buy needs all of:** the exact print (set, number, version) with `sure: true` (a real true, nothing else), the tag pairing
+  (`tag_sure: true` plus a box), a known condition, 3+ eBay **sold** item pages (`ebay.com/itm/<number>`) in USD, same grade,
+  dated in the last 90 days and not in the future, today's yen rate (dated within 3 days), the tag at or under the max price,
+  and profit that survives 5 more points of fees and $2 more shipping. Cards over $300 also need the owner's own checks.
+- Value = the lower middle of the matching sales after dropping repeats and outliers (under half or over double the middle).
+  PriceCharting and listing prices are shown only as hints. The model cannot mark anything as checked by the owner.
+- Tap a card: big close-up, the sales used (links), what was not counted and why, edit the print, condition and tag,
+  tick what you checked yourself, add your own estimate (shown, never green), or add it to the shopping list.
+  Changing the card clears its sales.
+- Cost: one request per scan, no retries, no fallback model, 5 searches and 2 page fetches. Auto scan is **off** until you set
+  "Most one scan may cost", and won't start if the worst case for the chosen model is over it (about $0.75 Sonnet, $1.44 Opus).
+  For a cap Claude enforces, set a monthly spend limit on the key at platform.claude.com.
+- "Get today's rate" uses frankfurter.dev (free, no key), then open.er-api.com. A typed rate counts as today's.
+- No signal: a check-by-hand list shows. Past scans and the shopping list still open.

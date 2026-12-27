@@ -89,33 +89,112 @@ test('auto scan reply is read and ranked', () => {
   assert.equal(L.parseScan('no json here'), null);
 });
 
-test('flip check needs proof before green', () => {
-  const today = Date.parse('2026-12-27');
-  const good = { name: 'Lugia', tag_yen: 3000, usd: 40, sure: true, tag_sure: true, comp_kind: 'sold', comp_count: 6, comp_date: '2026-12-20' };
-  const f = L.flipCheck(good, 150, { feePct: 15, shipUsd: 1, marginPct: 25 }, today);
+const TODAY = Date.parse('2026-12-27T12:00:00Z');
+const RATE = { rate: 150, date: '2026-12-27' };
+const OPTS = { feePct: 15, shipUsd: 1, marginPct: 25 };
+const sale = (n, usd = 40, date = '2026-12-20', extra = {}) => ({ usd, currency: 'USD', date, url: 'https://www.ebay.com/itm/' + (100000000000 + n), grade: 'ungraded', ...extra });
+const GOOD = () => ({ name: 'Lugia', set: 'Neo 1', number: '009', variant: 'holo, unlimited', tag_yen: 3000, condition: '状態A', box: [0.1, 0.1, 0.2, 0.3],
+  sure: true, tag_sure: true, comps: [sale(1, 38), sale(2, 40), sale(3, 42), sale(4, 41)], owner: {} });
+const lv = (c, r = RATE) => L.flipCheck(c, r, OPTS, TODAY);
+
+test('a fully proven card is a good buy, with a careful value', () => {
+  const f = lv(GOOD());
   assert.equal(f.level, 'green');
-  assert.equal(Math.round(f.net * 100), 3300);
+  assert.equal(f.value, 40); // lower median of 38, 40, 41, 42
+  assert.equal(f.comps.n, 4);
   assert.equal(f.maxYen, 3960);
   assert.deepEqual(f.why, []);
-  assert.equal(L.flipCheck({ ...good, comp_count: 1 }, 150, {}, today).level, 'yellow');
-  assert.equal(L.flipCheck({ ...good, tag_sure: false }, 150, {}, today).level, 'yellow');
-  assert.equal(L.flipCheck({ ...good, comp_kind: 'listing' }, 150, {}, today).level, 'yellow');
-  assert.equal(L.flipCheck({ ...good, comp_date: '2026-06-01' }, 150, {}, today).level, 'yellow');
-  assert.equal(L.flipCheck({ ...good, tag_yen: 9000 }, 150, {}, today).level, 'red');
-  assert.equal(L.flipCheck({ ...good, usd: null }, 150, {}, today).level, 'none');
-  assert.equal(L.flipCheck({ name: 'x', tag_yen: 3000, usd: 40, comp_kind: 'you', sure: true }, 150, {}, today).level, 'green');
-  const order = L.rankFlip([{ ...good, tag_yen: 9000 }, good, { ...good, usd: null }], 150, {}, today).map(r => r.flip.level);
-  assert.deepEqual(order, ['green', 'red', 'none']);
+});
+
+test('Dot case 1: sure missing or not a real true never makes green', () => {
+  for (const v of [undefined, 1, 'true', 'yes', null]) {
+    const raw = { ...GOOD(), sure: v, tag_sure: v };
+    const c = L.parseScan('```json\n' + JSON.stringify({ cards: [raw], unreadable: 0 }) + '\n```').cards[0];
+    assert.equal(c.sure, false); assert.equal(c.tag_sure, false);
+    assert.notEqual(lv(c).level, 'green');
+  }
+  // set, number, version or condition missing
+  for (const k of ['set', 'number', 'variant', 'condition']) assert.equal(lv({ ...GOOD(), [k]: '' }).level, 'yellow', k);
+});
+
+test('Dot case 2: future, old, malformed or missing sale dates do not count', () => {
+  for (const d of ['2027-12-27', '2026-06-01', '2026-13-40', '', '12/20/2026']) {
+    const c = { ...GOOD(), comps: [sale(1, 40, d), sale(2, 40, d), sale(3, 40, d)] };
+    assert.equal(lv(c).level, 'none', d); // no proven price, no other price
+  }
+});
+
+test('Dot case 3: the model cannot claim the owner checked it', () => {
+  const raw = { ...GOOD(), sure: undefined, tag_sure: 1, comp_kind: 'you', owner: { card: true, tag: true, cond: true, myPrice: 500 }, comps: [] };
+  const c = L.parseScan('```json\n' + JSON.stringify({ cards: [raw], unreadable: 0 }) + '\n```').cards[0];
+  assert.deepEqual(c.owner, {});
+  assert.notEqual(lv(c).level, 'green');
+});
+
+test('Dot case 4: no valid or fresh rate means no green, never a silent 150', () => {
+  for (const r of [null, { rate: null, date: '2026-12-27' }, { rate: 0 }, { rate: 'abc', date: '2026-12-27' }]) {
+    const f = lv(GOOD(), r); assert.equal(f.level, 'none'); assert.equal(f.tagUsd, null);
+  }
+  for (const d of ['', '2026-12-01', '2027-01-05']) assert.equal(lv(GOOD(), { rate: 150, date: d }).level, 'yellow', d);
+});
+
+test('Dot case 5: red only on proven sales, never on listings or guide prices', () => {
+  const guideOnly = { ...GOOD(), tag_yen: 9000, comps: [], guide_usd: 40 };
+  const f = lv(guideOnly); assert.equal(f.level, 'yellow'); assert.equal(f.hint, 'looks high'); assert.equal(f.basis, 'guide');
+  assert.equal(lv({ ...GOOD(), tag_yen: 9000 }).level, 'red');
+});
+
+test('sales must be USD, eBay item pages, same grade, not repeated, not outliers', () => {
+  const c = GOOD();
+  c.comps = [sale(1), sale(1), sale(2, 40, '2026-12-20', { currency: 'JPY' }), sale(3, 40, '2026-12-20', { url: 'https://www.pricecharting.com/game/x' }),
+    sale(4, 40, '2026-12-20', { grade: 'PSA 10' }), sale(5, 400), sale(6, 41)];
+  const cc = L.compsCheck(c, TODAY);
+  assert.equal(cc.n, 2); assert.equal(cc.outliers, 1);
+  assert.deepEqual(cc.dropped.sort(), ['different grade', 'listed twice', 'no eBay item link', 'not in US dollars']);
+  assert.equal(lv(c).level, 'none'); // 2 sales are not proof, and there is no other price
+  // a slab needs sales of the same grade
+  const slab = { ...GOOD(), condition: 'PSA 10' };
+  assert.equal(lv(slab).level, 'none'); // raw sales don't price a slab
+  slab.comps = [1, 2, 3].map(n => sale(n, 40, '2026-12-20', { grade: 'PSA 10' }));
+  assert.equal(lv(slab).level, 'green');
+  assert.equal(L.ebayItem('https://www.ebay.com/itm/Lugia-Neo/123456789012?x=1'), '123456789012');
+  assert.equal(L.ebayItem('https://ebay.com.evil.com/itm/123456789012'), null);
+});
+
+test('owner checks and estimates: estimate alone is never green', () => {
+  const c = { ...GOOD(), sure: false, tag_sure: false, comps: [], owner: { card: true, tag: true, cond: true, myPrice: 60 } };
+  const f = lv(c); assert.equal(f.level, 'yellow'); assert.equal(f.basis, 'yours'); assert.equal(f.hint, 'looks cheap');
+  // owner confirmations + real sales: green
+  assert.equal(lv({ ...c, comps: GOOD().comps }).level, 'green');
+});
+
+test('fee and shipping headroom, and high-value cards', () => {
+  // profit at 15%/$1 but gone at 20%/$3
+  const thin = { ...GOOD(), tag_yen: 4900, comps: [1, 2, 3].map(n => sale(n, 40)) };
+  const t = L.flipCheck(thin, RATE, { feePct: 15, shipUsd: 1, marginPct: 0 }, TODAY);
+  assert.equal(t.level, 'yellow'); assert.ok(t.why.some(w => /fees or shipping/.test(w)));
+  const big = { ...GOOD(), tag_yen: 30000, comps: [1, 2, 3].map(n => sale(n, 600)) };
+  assert.equal(lv(big).level, 'yellow');
+  assert.equal(lv({ ...big, owner: { card: true, tag: true, cond: true } }).level, 'green');
+});
+
+test('old saved scans and odd shapes stay safe', () => {
+  const old = { name: 'Typhlosion', tag_yen: 4980, usd: 38, source: 'PriceCharting', sure: true, owner: undefined };
+  const f = lv(old); assert.notEqual(f.level, 'green'); assert.notEqual(f.level, 'red');
+  assert.equal(L.parseScan('```json\n{"cards":[null,7,"x",[1],{"name":"A","comps":"lots"}],"unreadable":"many"}\n```').cards.length, 1);
+  assert.equal(L.parseScan('```json\n{"cards":"no"}\n```'), null);
 });
 
 test('boxes and rates are cleaned', () => {
   assert.deepEqual(L.cleanBox([0.1, 0.2, 0.3, 0.4]), [0.1, 0.2, 0.3, 0.4]);
   assert.equal(L.cleanBox([100, 200, 50, 50]), null);
   assert.equal(L.cleanBox(null), null);
-  assert.deepEqual(L.cleanBox([0.9, 0.9, 0.5, 0.5]).map(v => Math.round(v * 10) / 10), [0.9, 0.9, 0.1, 0.1]);
-  const r = L.parseScan('```json\n{"cards":[{"name":"A","tag_yen":1000,"box":[0.1,0.1,0.2,0.3],"tag_sure":false,"comp_kind":"sold","comp_count":4,"comp_date":"2026-12-01"}],"unreadable":0}\n```');
-  assert.equal(r.cards[0].tag_sure, false);
-  assert.equal(r.cards[0].comp_count, 4);
   assert.deepEqual(L.readRate({ base: 'USD', date: '2026-12-24', rates: { JPY: 156.123 } }), { rate: 156.12, date: '2026-12-24' });
   assert.equal(L.readRate({ rates: {} }), null);
+});
+
+test('worst-case scan cost is bounded by the limits', () => {
+  const lim = { searches: 5, fetches: 2, searchTok: 6000, fetchTok: 4000, baseTok: 4000, maxTokens: 6000 };
+  const c = L.worstCaseUsd({ inUsd: 2, outUsd: 10 }, lim);
+  assert.ok(c > 0.5 && c < 0.8, String(c));
 });

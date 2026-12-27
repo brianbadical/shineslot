@@ -128,18 +128,24 @@
     let o; try { o = JSON.parse(raw.trim()); } catch (e) { return null; }
     if (!o || !Array.isArray(o.cards)) return null;
     const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : null; };
-    const cards = o.cards.filter(c => c && typeof c === 'object').map(c => ({
-      name: String(c.name || ''), set: String(c.set || ''), number: String(c.number || ''), tag_yen: num(c.tag_yen),
-      condition: String(c.condition || ''), where: String(c.where || ''), count: Math.max(1, Math.round(num(c.count) || 1)),
-      usd: num(c.usd), source: String(c.source || ''), url: String(c.url || ''), sure: c.sure !== false, note: String(c.note || ''),
-      box: cleanBox(c.box), tag_sure: c.tag_sure === undefined ? null : c.tag_sure !== false,
-      comp_kind: ['sold', 'listing', 'guide', 'you'].includes(c.comp_kind) ? c.comp_kind : '', comp_count: num(c.comp_count), comp_date: /^\d{4}-\d{2}(-\d{2})?$/.test(String(c.comp_date || '')) ? String(c.comp_date) : '',
+    const str = v => typeof v === 'string' ? v.trim().slice(0, 200) : typeof v === 'number' ? String(v) : '';
+    const cards = o.cards.filter(c => c && typeof c === 'object' && !Array.isArray(c)).slice(0, 60).map(c => ({
+      name: str(c.name), set: str(c.set), number: str(c.number), variant: str(c.variant), tag_yen: num(c.tag_yen),
+      condition: str(c.condition), where: str(c.where), count: Math.min(50, Math.max(1, Math.round(num(c.count) || 1))),
+      // Only a real true counts. Missing, "yes", 1 and anything else mean not sure.
+      sure: c.sure === true, tag_sure: c.tag_sure === true, box: cleanBox(c.box),
+      guide_usd: num(c.guide_usd != null ? c.guide_usd : c.usd), source: str(c.source), url: str(c.url), note: str(c.note),
+      comps: Array.isArray(c.comps) ? c.comps.slice(0, 20).filter(x => x && typeof x === 'object').map(x => ({
+        usd: typeof x.usd === 'number' ? x.usd : Number(x.usd), currency: str(x.currency).toUpperCase(), date: str(x.date), url: str(x.url), grade: str(x.grade), title: str(x.title),
+      })) : [],
+      // Nothing the model writes can stand for the owner's own checks: those live in "owner", set only by the app.
+      owner: {},
     }));
     return { cards, unreadable: Math.max(0, Math.round(Number(o.unreadable) || 0)) };
   }
   // Deal check for each auto-scan card, best deals first, no price last
   function rankScan(cards, rate) {
-    return caseOrder((cards || []).map(card => ({ card, deal: dealCheck(card.tag_yen, rate, card.usd ? [{ usd: card.usd, label: 'Japanese card' }] : []) })));
+    return caseOrder((cards || []).map(card => ({ card, deal: dealCheck(card.tag_yen, rate, card.guide_usd || card.usd ? [{ usd: card.guide_usd || card.usd, label: 'Japanese card' }] : []) })));
   }
 
   // [left, top, width, height] as parts of the photo (0 to 1). null when missing or nonsense.
@@ -153,40 +159,101 @@
     return w > 0.005 && h > 0.005 ? [x, y, w, h] : null;
   }
 
-  // Can he flip it? usd = what the Japanese card SELLS for in the US. Fees and shipping come off,
-  // and the most he should pay keeps his target profit (as a part of what he paid).
-  // Green only with enough proof: sure of the card and its tag, a sold price, 3+ sales, under 90 days old.
+  // ---------- Is it a real buy? Fails closed: anything unproven is "Check it", never a guess. ----------
   const FLIP_DEFAULT = { feePct: 15, shipUsd: 1, marginPct: 25 };
-  function flipCheck(card, rate, opts, today) {
-    const o = Object.assign({}, FLIP_DEFAULT, opts || {});
-    const r = Number(rate) || 150, y = Number(card.tag_yen) || 0, usd = Number(card.usd) || 0;
-    const tagUsd = y > 0 ? y / r : null;
-    if (!usd) return { tagUsd, net: null, profit: null, maxYen: null, level: 'none', why: ['No US sold price found'].concat(card.sure === false ? ['Not sure which card'] : []) };
-    const net = usd * (1 - o.feePct / 100) - o.shipUsd;
-    const maxYen = net > 0 ? Math.floor(net / (1 + o.marginPct / 100) * r / 10) * 10 : 0;
-    const profit = tagUsd != null ? net - tagUsd : null;
-    const why = [];
-    if (card.sure === false) why.push('Not sure which card');
-    if (card.tag_sure === false) why.push('Not sure this tag is this card\'s');
-    if (card.tag_sure == null && card.comp_kind !== 'you') why.push('Tag match not checked');
-    if (card.comp_kind !== 'you') {
-      if (card.comp_kind && card.comp_kind !== 'sold') why.push('Price is from ' + (card.comp_kind === 'listing' ? 'listings' : 'a price guide') + ', not sales');
-      else if (!card.comp_kind) why.push('Not known if the price is from sales');
-      if (!(card.comp_count >= 3)) why.push(card.comp_count ? 'Only ' + card.comp_count + ' sale' + (card.comp_count === 1 ? '' : 's') : 'Number of sales unknown');
-      const d = card.comp_date ? Date.parse(card.comp_date.length === 7 ? card.comp_date + '-01' : card.comp_date) : NaN;
-      if (!isFinite(d)) why.push('Price date unknown');
-      else if ((Number(today) || Date.now()) - d > 90 * 864e5) why.push('Price is over 90 days old');
-    }
-    if (tagUsd == null) return { tagUsd, net, profit, maxYen, level: 'none', why: ['Tag price not read'].concat(why) };
-    let level = profit < 0 ? 'red' : y <= maxYen ? (why.length ? 'yellow' : 'green') : 'yellow';
-    if (level === 'yellow' && y > maxYen && !why.length) why.push('Profit under your ' + o.marginPct + '% target');
-    return { tagUsd, net, profit, maxYen, level, why };
+  const DAY = 864e5, COMP_DAYS = 90, RATE_DAYS = 3, HIGH_USD = 300;
+  // "PSA 10", "BGS 9.5" or "raw"
+  function gradeOf(s) {
+    const m = String(s || '').match(/\b(PSA|BGS|CGC|SGC|ARS|TAG)\s*-?\s*(\d+(?:\.\d)?)\b/i);
+    return m ? m[1].toUpperCase() + ' ' + m[2] : 'raw';
+  }
+  function dayOf(s) {
+    const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return NaN;
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]), d = new Date(t);
+    return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? t : NaN;
+  }
+  // An eBay sold item page: https://www.ebay.com/itm/<optional-title>/<item number>
+  function ebayItem(url) {
+    const m = String(url || '').match(/^https:\/\/(?:www\.)?ebay\.com\/itm\/(?:[^/?#\s]+\/)?(\d{9,15})(?:[/?#]|$)/i);
+    return m ? m[1] : null;
+  }
+  // Keep only sales that can stand as proof, then a careful value: lower median after dropping outliers.
+  function compsCheck(card, today) {
+    const now = Number(today) || Date.now(), want = gradeOf(card.condition), seen = {}, kept = [], dropped = [];
+    (card.comps || []).forEach(x => {
+      const id = ebayItem(x.url), t = dayOf(x.date);
+      const why = !(x.usd > 0 && isFinite(x.usd)) ? 'no price' : x.currency !== 'USD' ? 'not in US dollars' : !id ? 'no eBay item link'
+        : !isFinite(t) ? 'no sale date' : t > now + DAY ? 'date in the future' : now - t > COMP_DAYS * DAY ? 'older than ' + COMP_DAYS + ' days'
+        : gradeOf(x.grade || 'raw') !== want ? 'different grade' : seen[id] ? 'listed twice' : '';
+      if (why) dropped.push(why); else { seen[id] = 1; kept.push(x); }
+    });
+    const sorted = kept.map(x => x.usd).sort((a, b) => a - b);
+    const mid = v => v.length ? v[Math.floor((v.length - 1) / 2)] : null;
+    const m = mid(sorted), used = m == null ? [] : sorted.filter(v => v >= m / 2 && v <= m * 2);
+    return { value: mid(used), n: used.length, outliers: sorted.length - used.length, dropped };
+  }
+  // rateInfo: {rate, date (YYYY-MM-DD)}. Valid = a positive number; fresh = dated within 3 days, not in the future.
+  function rateCheck(rateInfo, today) {
+    const r = Number(rateInfo && rateInfo.rate), t = dayOf(rateInfo && rateInfo.date), now = Number(today) || Date.now();
+    const valid = isFinite(r) && r > 1 && r < 10000;
+    return { rate: valid ? r : null, valid, fresh: valid && isFinite(t) && t <= now + DAY && now - t <= RATE_DAYS * DAY };
+  }
+  function money2(o, value, tagUsd, r) {
+    const net = value * (1 - o.feePct / 100) - o.shipUsd;
+    return { net, maxYen: net > 0 && r ? Math.floor(net / (1 + o.marginPct / 100) * r / 10) * 10 : 0, profit: tagUsd != null ? net - tagUsd : null };
+  }
+  function flipCheck(card, rateInfo, opts, today) {
+    const o = Object.assign({}, FLIP_DEFAULT, opts || {}), own = card.owner || {}, why = [];
+    const rc = rateCheck(rateInfo, today), y = Number(card.tag_yen) || 0;
+    const tagUsd = y > 0 && rc.valid ? y / rc.rate : null;
+    // What the card is: exact print (set, number, version) from the model AND it says sure, or the owner checked it
+    const idOk = own.card === true || (card.sure === true && !!card.set && !!card.number && !!card.variant);
+    if (!idOk) why.push(card.sure !== true ? 'Not sure which card' : 'Exact print (set, number, version) not given');
+    const tagOk = own.tag === true || (card.tag_sure === true && !!card.box);
+    if (!tagOk) why.push('Tag pairing not confirmed');
+    const condOk = own.cond === true || !!card.condition;
+    if (!condOk) why.push('Condition unknown');
+    if (!rc.valid) why.push('No valid yen rate');
+    else if (!rc.fresh) why.push('Yen rate not checked in the last ' + RATE_DAYS + ' days');
+    if (!y) why.push('Tag price not read');
+    const cc = compsCheck(card, today);
+    const proven = cc.n >= 3;
+    if (!proven) why.push(cc.n ? 'Only ' + cc.n + ' matching eBay sale' + (cc.n === 1 ? '' : 's') + ' in ' + COMP_DAYS + ' days' : 'No matching eBay sales in ' + COMP_DAYS + ' days');
+    // Without proof we can still show a number, but only as a hint
+    const mine = Number(own.myPrice) > 0 ? Number(own.myPrice) : null;
+    const basis = proven ? 'sold' : mine ? 'yours' : card.guide_usd ? 'guide' : null;
+    const value = proven ? cc.value : mine || card.guide_usd || null;
+    const base = { tagUsd, value, basis, comps: cc, rate: rc, net: null, profit: null, maxYen: null };
+    if (!value || !rc.valid) return Object.assign(base, { level: 'none', why });
+    const m = money2(o, value, tagUsd, rc.rate);
+    Object.assign(base, m);
+    // Would a few more points of fees or a pricier shipment wipe out the profit?
+    const worse = money2(Object.assign({}, o, { feePct: o.feePct + 5, shipUsd: o.shipUsd + 2 }), value, tagUsd, rc.rate);
+    base.worseProfit = worse.profit;
+    const high = m.net > HIGH_USD || (tagUsd || 0) > HIGH_USD;
+    const allOwner = own.card === true && own.tag === true && own.cond === true;
+    if (high && !allOwner) why.push('Over $' + HIGH_USD + ': check card, tag and condition yourself');
+    const proofOk = idOk && tagOk && condOk && rc.fresh && y > 0 && proven && (!high || allOwner);
+    if (proofOk && m.profit != null && m.profit < 0) return Object.assign(base, { level: 'red', why });
+    if (proofOk && y <= m.maxYen && worse.profit >= 0) return Object.assign(base, { level: 'green', why: [] });
+    if (proofOk && y > m.maxYen) why.push('Over your max price');
+    else if (proofOk && worse.profit < 0) why.push('Profit gone if fees or shipping run higher');
+    return Object.assign(base, { level: 'yellow', hint: m.profit == null ? '' : m.profit < 0 ? 'looks high' : y <= m.maxYen ? 'looks cheap' : '', why });
   }
   // Shortlist order: good buys first, then by profit
   const LEVEL_ORDER = { green: 0, yellow: 1, red: 2, none: 3 };
-  function rankFlip(cards, rate, opts, today) {
-    return (cards || []).map((card, i) => ({ card, i, flip: flipCheck(card, rate, opts, today) }))
+  function rankFlip(cards, rateInfo, opts, today) {
+    return (cards || []).map((card, i) => ({ card, i, flip: flipCheck(card, rateInfo, opts, today) }))
       .sort((a, b) => LEVEL_ORDER[a.flip.level] - LEVEL_ORDER[b.flip.level] || (b.flip.profit == null ? -1e9 : b.flip.profit) - (a.flip.profit == null ? -1e9 : a.flip.profit));
+  }
+  // Highest possible cost of one scan with these limits (no retries, no fallback, one request).
+  // Each tool use is one more pass over everything so far, so input grows with every result read.
+  function worstCaseUsd(price, lim) {
+    const passes = lim.searches + lim.fetches + 1;
+    const results = lim.searches * lim.searchTok + lim.fetches * lim.fetchTok;
+    const inTok = passes * lim.baseTok + results * (passes - 1);
+    return inTok / 1e6 * price.inUsd + lim.maxTokens / 1e6 * price.outUsd + lim.searches * 0.01;
   }
   // Yen rate from a free rate site's reply (frankfurter.dev or open.er-api.com). null if not there.
   function readRate(j) {
@@ -195,6 +262,6 @@
     return { rate: Math.round(v * 100) / 100, date: String(j.date || (j.time_last_update_utc ? new Date(j.time_last_update_utc).toISOString().slice(0, 10) : '')) };
   }
 
-  const api = { findSetId, cleanNumber, findLocalId, seriesPrefix, rankMatches, usdMarket, eurTrend, money, soldLink, pcLink, jpQuery, enQuery, englishName, dealCheck, yen, caseOrder, cardLabel, filterCards, parseScan, rankScan, cleanBox, flipCheck, rankFlip, readRate, FLIP_DEFAULT };
+  const api = { findSetId, cleanNumber, findLocalId, seriesPrefix, rankMatches, usdMarket, eurTrend, money, soldLink, pcLink, jpQuery, enQuery, englishName, dealCheck, yen, caseOrder, cardLabel, filterCards, parseScan, rankScan, cleanBox, flipCheck, rankFlip, readRate, FLIP_DEFAULT, gradeOf, dayOf, ebayItem, compsCheck, rateCheck, worstCaseUsd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.JPLogic = api;
 })(this);
