@@ -6,6 +6,8 @@
 //          ox, oy (offset from its square, in squares), v (fall speed), pop (seconds left), swap }
 // ============================================================
 const N = 7;
+const POWER_COL = { yarn: '#ff5689', nip: '#a6e84a', paw: '#ffd34d' };
+const POP = .17;                     // seconds a tile takes to squeeze and burst
 const POWER_IMG = { yarn: 'fx_yarn', nip: 'nip', paw: 'tf_paw' };
 const MAX_JUNK = 14;                 // thrown trash never fills the board past this
 let uid = 1;
@@ -19,7 +21,7 @@ function piece(kind, o) { return Object.assign({ id: uid++, kind, k: null, sp: n
 const newCat = () => piece('cat', { k: pick(S.team) });
 const still = p => p && !p.ox && !p.oy && !p.pop && !p.swap;
 const open = (x, y) => x >= 0 && y >= 0 && x < N && y < N && !S.hole[y][x];
-const canSwap = p => still(p) && p.kind !== 'crate' && !p.bubble;
+const canSwap = p => still(p) && p.kind !== 'crate' && !p.bubble && !p.lock;
 function eachPiece(fn) { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = S.grid[y][x]; if (p) fn(p, x, y); } }
 function locate(id) { let r = null; eachPiece((p, x, y) => { if (p.id === id) r = { p, x, y }; }); return r; }
 function countKind(kind) { let n = 0; eachPiece(p => { if (p.kind === kind && !p.pop) n++; }); return n; }
@@ -49,13 +51,14 @@ function setupBoard(lv) {
   if (lv.goal.fish) for (const x of shuffled([1, 2, 3, 4, 5]).slice(0, Math.min(2, lv.goal.fish))) if (open(x, 0)) { S.grid[0][x] = piece('fish'); S.fishMade++; }
   const gifts = { yarn: ['yarn'], nip: ['nip'], paw: ['paw'], combo: ['yarn', 'nip'] }[lv.gift] || [];
   gifts.forEach((sp, i) => { S.grid[3][2 + i + (gifts.length === 1 ? 1 : 0)] = piece('power', { sp }); });
+  S.trick = null; S.moves = 0; S.relay = []; S.tip = null;
   if (!findMove()) mixBoard();
 }
 const sameCat = (a, b) => a && b && a.kind === 'cat' && b.kind === 'cat' && a.k === b.k;
 
 // ---------- finding matches ----------
 function findGroups() {
-  const ok = (x, y) => { const p = S.grid[y][x]; return p && p.kind === 'cat' && still(p); };
+  const ok = (x, y) => { const p = S.grid[y][x]; return p && p.kind === 'cat' && !p.lock && still(p); };
   const runs = [];
   const scan = (at) => {
     for (let i = 0; i < N; i++) for (let j = 0; j < N;) {
@@ -144,15 +147,17 @@ function endSwap(sw) {
   const { a, b, ax, ay, bx, by } = sw;
   a.swap = b.swap = null;
   if (sw.back) return;
+  if (a.sp || b.sp) madeMove();
   if (a.sp && b.sp) { comboPower(a, b, ax, ay, bx, by); return; }
   if (a.sp) { usePower(ax, ay, b.kind === 'cat' ? b.k : null); return; }
   if (b.sp) { usePower(bx, by, a.kind === 'cat' ? a.k : null); return; }
   const hit = findGroups().filter(gp => gp.set.has(ax + ',' + ay) || gp.set.has(bx + ',' + by));
   if (!hit.length) { startSwap(b, a, bx, by, ax, ay, true); return; }   // no match: slide back
-  S.combo = 0;
-  for (const gp of hit) popGroup(gp, gp.set.has(ax + ',' + ay) ? [ax, ay] : [bx, by]);
+  S.combo = 0; madeMove();
+  for (const gp of hit) { popGroup(gp, gp.set.has(ax + ',' + ay) ? [ax, ay] : [bx, by]); relayMatch(gp.k); }
 }
-function tapPower(x, y) { if (S.over || !canSwap(S.grid[y][x])) return; S.sel = null; S.hint = null; S.idleT = 0; S.combo = 0; usePower(x, y, null); }
+function madeMove() { S.moves++; if (S.tip) S.tip.moves++; if (S.trick) trickMove(); }
+function tapPower(x, y) { if (S.over || !canSwap(S.grid[y][x])) return; S.sel = null; S.hint = null; S.idleT = 0; S.combo = 0; madeMove(); usePower(x, y, null); }
 function useClaw(x, y) {
   const p = S.grid[y] && S.grid[y][x];
   if (S.claws <= 0 || !still(p) || p.kind === 'fish') return false;
@@ -170,11 +175,17 @@ function popGroup(gp, spot) {
   for (const [x, y] of gp.cells) for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (open(a, b) && S.grid[b][a] && S.grid[b][a].kind === 'crate') crates.add(a + ',' + b);
   for (const [x, y] of gp.cells) hitCell(x, y, 0);
   for (const c of crates) { const [x, y] = c.split(',').map(Number); hitCell(x, y, 0); }
-  if (gp.power) { S.grid[spot[1]][spot[0]].replace = piece('power', { sp: gp.power, born: .35 }); sfx('merge'); }
   const c = cellPos(spot[0], spot[1]);
+  if (gp.power) {
+    S.grid[spot[1]][spot[0]].replace = piece('power', { sp: gp.power, born: .21 }); sfx('merge');
+    S.rings.push({ x: spot[0], y: spot[1], r: 1.6, t: 0, col: POWER_COL[gp.power] });
+    for (const [x, y] of gp.cells) { const q = cellPos(x, y); S.motes.push({ x: q.x, y: q.y, tx: c.x, ty: c.y, col: POWER_COL[gp.power], t: 0 }); }   // pieces get pulled into the new power
+    if (gp.power === 'yarn') crownCat(gp.k);
+  }
+  trickMatch(gp); tipMatch(gp);
   S.flyers.push({ k: gp.k, x: c.x, y: c.y, t: 0, big: gp.cells.length });
   sfx(['pick', 'pick2', 'pick3'][Math.min(2, gp.cells.length - 3)], 1 + Math.min(8, S.combo - 1) * .07);
-  if (S.combo >= 3) praise(c.x, c.y);
+  if (S.combo >= 4) praise();
 }
 function hitCell(x, y, delay) {            // one hit on a square, from a match or a power
   const p = S.grid[y] && S.grid[y][x];
@@ -188,10 +199,10 @@ function hitCell(x, y, delay) {            // one hit on a square, from a match 
   } else {
     if (p.k === S.goalCat) count('cats', 1);
     if (p.bubble) sfx('bubble');
-    spark(c.x, c.y, CATS[p.k].col, 4);
+    spark(c.x, c.y, '#fff3ca', 6);
     fillTuna(1);
   }
-  p.pop = .16 + (delay || 0);
+  p.pop = POP + (delay || 0); p.lock = null;
   if (S.mud[y][x]) { S.mud[y][x]--; count('puddles', 1); spark(c.x, c.y, '#58b7f5', 7); sfx('splash'); }
 }
 const dist = (x, y, a, b) => Math.hypot(x - a, y - b) * .035;
@@ -219,7 +230,7 @@ function commonCat() { const n = {}; eachPiece(p => { if (p.kind === 'cat' && !p
 
 // two power pieces swapped together
 function comboPower(a, b, x, y, x2, y2) {
-  a.pop = b.pop = .2; S.combo++; S.shake = .3; fillTuna(8); sfx('giant');
+  a.pop = b.pop = .2; S.combo++; S.shake = .3; S.hold = .065; S.rings.push({ x, y, r: 5, t: 0, col: '#fff2ab' }); fillTuna(8); sfx('giant');
   const pair = [a.sp, b.sp].sort().join('+'), c = cellPos(x, y);
   const say = (t, col) => float(c.x, c.y, t, col, 1.4);
   if (pair === 'yarn+yarn' || pair === 'nip+yarn') {
@@ -269,34 +280,38 @@ function stepBoard(dt) {
     if (p.squash > 0) p.squash = Math.max(0, p.squash - dt);
     if (p.pop > 0) { p.pop -= dt; if (p.pop <= 0) { p.pop = 0; S.grid[y][x] = p.replace || null; } continue; }
     if (p.swap) { const s = 8.5 * dt; p.ox = Math.abs(p.ox) <= s ? 0 : p.ox - Math.sign(p.ox) * s; p.oy = Math.abs(p.oy) <= s ? 0 : p.oy - Math.sign(p.oy) * s; continue; }
-    if (p.oy < 0) { p.v = Math.min(17, p.v + 52 * dt); p.oy += p.v * dt; if (p.oy >= 0) { p.oy = 0; p.v = 0; p.squash = .12; } }
+    if (p.ox) { const s = 7 * dt; p.ox = Math.abs(p.ox) <= s ? 0 : p.ox - Math.sign(p.ox) * s; }
+    if (p.oy) { const d = -Math.sign(p.oy); p.v = Math.min(19, p.v + 60 * dt); p.oy += d * p.v * dt; if (p.oy * d >= 0) { p.oy = 0; p.v = 0; p.squash = .12; } }
   }
   for (const sw of S.swaps.filter(s => !s.a.ox && !s.a.oy && !s.b.ox && !s.b.oy)) { S.swaps.splice(S.swaps.indexOf(sw), 1); endSwap(sw); }
   for (const gp of findGroups()) popGroup(gp, gp.cells[Math.floor(gp.cells.length / 2)]);
   // gravity, one column at a time
   for (let x = 0; x < N; x++) {
-    const ys = []; let busy = false;
+    const ys = [], up = magnetOn(x); let busy = false;
     for (let y = N - 1; y >= 0; y--) if (!S.hole[y][x]) { ys.push(y); const p = S.grid[y][x]; if (p && (p.pop || p.swap)) busy = true; }
     const low = S.grid[ys[0]][x];
-    if (low && low.kind === 'fish' && still(low)) { low.pop = .2; count('fish', 1); const c = cellPos(x, ys[0]); float(c.x, c.y - 10, 'Yum!', '#8fe0ff'); spark(c.x, c.y, '#8fe0ff', 12); sfx('gain'); continue; }
+    if (!up && low && low.kind === 'fish' && still(low)) { low.pop = .2; count('fish', 1); const c = cellPos(x, ys[0]); float(c.x, c.y - 10, 'Yum!', '#8fe0ff'); spark(c.x, c.y, '#8fe0ff', 12); sfx('gain'); continue; }
+    if (up) ys.reverse();
     if (busy || !ys.some(y => !S.grid[y][x])) continue;
     const have = ys.filter(y => S.grid[y][x]).map(y => ({ p: S.grid[y][x], y }));
     ys.forEach((y, i) => {
       if (have[i]) { const { p, y: from } = have[i]; S.grid[y][x] = p; p.oy += from - y; }
       else {
-        const top = ys[ys.length - 1];
+        const top = ys[ys.length - 1], o = up ? 1 : -1;
         const p = needFish(x) ? piece('fish') : newCat();
         const above = i > 0 ? S.grid[ys[i - 1]][x] : null;       // line up behind the piece in front
-        p.oy = Math.min(top - 1 - y, above ? (ys[i - 1] + above.oy) - 1 - y : 0); p.v = above ? above.v : 0;
+        const edge = top + o - y, line = above ? ys[i - 1] + above.oy + o - y : 0;
+        p.oy = up ? Math.max(edge, line) : Math.min(edge, line); p.v = above ? above.v : 0;
         S.grid[y][x] = p;
       }
     });
   }
+  stepTrick(dt);
   // settled board
   if (calmBoard()) {
     S.calm += dt; S.idleT += dt;
     if (S.calm > .15) S.combo = 0;
-    if (S.calm > .3 && !S.checked) { S.checked = true; if (!findMove()) { mixBoard(); float(W / 2, L.by + L.cell * N / 2, 'Fresh cats!', '#fff'); sfx('reroll'); } }
+    if (S.calm > .3 && !S.checked) { S.checked = true; if (!findMove() && S.trick) endTrick(false); if (!findMove()) { mixBoard(); float(W / 2, L.by + L.cell * N / 2, 'Fresh cats!', '#fff'); sfx('reroll'); } }
     if (OPT.hint && S.idleT > 6 && !S.hint) S.hint = findMove();
   } else { S.calm = 0; S.checked = false; S.hint = null; }
 }
