@@ -210,7 +210,7 @@ test("Dot review 2: unrelated, unconfirmed or fake sales and unknown condition n
   const f = lv(ids); assert.equal(f.level, 'yellow'); assert.ok(f.why.some(w => /Open and confirm 3 more/.test(w))); assert.equal(f.basis, 'unconfirmed');
   // titles that say English, not sold, or another number are dropped even if ticked
   const bad = { ...ids, comps: [sale(1, 40, '2026-12-27', { title: 'Pikachu 173 English' }), sale(2, 40, '2026-12-27', { title: 'Pikachu 173 not sold' }), sale(3, 40, '2026-12-27', { title: 'Pikachu 098 SV2a Japanese' })] };
-  assert.deepEqual(L.compsCheck(bad, TODAY).dropped.sort(), ['title has another card number', 'title says English', 'title says not sold']);
+  assert.deepEqual(L.compsCheck(bad, TODAY).dropped.sort(), ['title lacks this card number', 'title says English', 'title says not sold']);
   // owner ticks can't stand in for a missing print or condition
   const blank = { ...ids, set: '', number: '', variant: '', condition: '', owner: { card: true, tag: true, cond: true }, comps: [1, 2, 3].map(n => sale(n, 40)) };
   const fb = lv(blank); assert.notEqual(fb.level, 'green'); assert.ok(fb.why.includes('Condition unknown')); assert.ok(fb.why.some(w => /Exact print/.test(w)));
@@ -228,4 +228,26 @@ test('one scan stays under the 50 cent cap on the cheaper model', () => {
   const lim = { searches: 3, fetches: 1, searchTok: 6000, fetchTok: 3000, baseTok: 4000, maxTokens: 8000 };
   assert.ok(L.worstCaseUsd({ inUsd: 2, outUsd: 10 }, lim) <= 0.5);
   assert.ok(L.worstCaseUsd({ inUsd: 4, outUsd: 20 }, lim) > 0.5); // Opus is blocked by the cap
+});
+
+test('Dot review 3: impossible grades and English titles', () => {
+  for (const g of ['PSA 99', 'PSA 9.5', 'CGC 11', 'BGS 9.3', 'CGC 0', 'PSA', 'ARS 9.5']) { assert.equal(L.gradeOf(g), 'bad', g); assert.equal(L.condClass(g), null, g); }
+  for (const g of ['PSA 10', 'PSA 8.5', 'BGS 9.5', 'CGC 10', 'ARS 10']) assert.equal(L.condClass(g), g);
+  assert.notEqual(lv({ ...GOOD(), condition: 'PSA 99', comps: [1, 2, 3].map(n => sale(n, 40, '2026-12-20', { grade: 'PSA 99' })) }).level, 'green');
+  const c = { ...GOOD(), comps: [sale(1, 40, '2026-12-20', { title: 'Lugia 9 English not Japanese' }), sale(2, 40, '2026-12-20', { title: 'Lugia 009 ENG holo' }), sale(3, 40, '2026-12-20', { grade: 'PSA 99' })] };
+  assert.deepEqual(L.compsCheck(c, TODAY).dropped.sort(), ['impossible grade', 'title says English', 'title says English']);
+});
+
+test('triage lists a few cards worth checking, never as verdicts', () => {
+  const un = n => sale(n, 40, '2026-12-20', { ok: false });
+  const cards = [
+    { ...GOOD(), name: 'A', tag_yen: 1500, comps: [un(1), un(2), un(3)] },           // est. big margin
+    { ...GOOD(), name: 'B', tag_yen: 5200, comps: [un(4), un(5), un(6)] },           // over max: not listed
+    { ...GOOD(), name: 'C', tag_yen: 2500, comps: [], guide_usd: 40 },               // guide only: listed, lower margin
+    { ...GOOD(), name: 'D', tag_yen: 1000 },                                          // already green: not in triage
+    { ...GOOD(), name: 'E', tag_yen: 9000, comps: [], guide_usd: 40 },               // looks high: not listed
+  ];
+  const t = L.triage(cards, RATE, OPTS, TODAY, 5).map(r => r.card.name);
+  assert.deepEqual(t, ['A', 'C']);
+  assert.ok(L.triage(cards, RATE, OPTS, TODAY, 5).every(r => r.flip.level === 'yellow'));
 });

@@ -164,15 +164,21 @@
   const FLIP_DEFAULT = { feePct: 15, shipUsd: 1, marginPct: 25 };
   const DAY = 864e5, COMP_DAYS = 90, RATE_DAYS = 3, HIGH_USD = 300;
   // "PSA 10", "BGS 9.5" or "raw"
+  // "PSA 10", "BGS 9.5", "raw", or "bad" for a grade that can't exist (PSA 99, CGC 11, PSA 9.5, BGS 9.3...)
   function gradeOf(s) {
-    const m = String(s || '').match(/\b(PSA|BGS|CGC|SGC|ARS|TAG)\s*-?\s*(\d+(?:\.\d)?)\b/i);
-    return m ? m[1].toUpperCase() + ' ' + m[2] : 'raw';
+    const t = String(s || '');
+    const m = t.match(/\b(PSA|BGS|CGC|SGC|ARS|TAG)\s*-?\s*(\d+(?:\.\d+)?)/i);
+    if (!m) return /\b(PSA|BGS|CGC|SGC|ARS|TAG)\b/i.test(t) ? 'bad' : 'raw';
+    const co = m[1].toUpperCase(), g = Number(m[2]);
+    const half = Math.round(g * 2) === g * 2;
+    const ok = g >= 1 && g <= 10 && half && !(co === 'PSA' && g > 8.5 && g % 1) && !(co === 'ARS' && g % 1);
+    return ok ? co + ' ' + g : 'bad';
   }
   // The card's condition in a standard form, or null when it isn't a real condition ("unknown", "?", blank...).
   // Slabs: "PSA 10". Raw: "raw A" (near mint: 状態S/A, S, A, NM, Mint), "raw B" (状態B, LP, EX), "raw C" (状態C/D, MP, HP, played, damaged).
   function condClass(s) {
     const t = String(s || '').trim();
-    const g = gradeOf(t); if (g !== 'raw') return g;
+    const g = gradeOf(t); if (g === 'bad') return null; if (g !== 'raw') return g;
     if (/状態\s*[SＳ]|状態\s*[AＡ]|^\s*(S|A\+?|NM|NM\/M|M|Mint|Near Mint)\s*$/i.test(t)) return 'raw A';
     if (/状態\s*[BＢ]|^\s*(B|LP|EX|Excellent|Light(ly)? Played)\s*$/i.test(t)) return 'raw B';
     if (/状態\s*[CＣDＤ]|^\s*(C|D|MP|HP|Played|Moderately Played|Heavily Played|Damaged|DMG)\s*$/i.test(t)) return 'raw C';
@@ -206,10 +212,10 @@
       const id = ebayItem(x.url), t = dayOf(x.date), title = String(x.title || '');
       const why = !(x.usd > 0 && isFinite(x.usd)) ? 'no price' : x.currency !== 'USD' ? 'not in US dollars' : !id ? 'no eBay item link'
         : !isFinite(t) ? 'no sale date' : t > day ? 'date after today' : day - t > COMP_DAYS * DAY ? 'older than ' + COMP_DAYS + ' days'
-        : gradeOf(x.grade || 'raw') !== want ? 'different grade' : seen[id] ? 'listed twice'
-        : /english/i.test(title) && !/japan/i.test(title) ? 'title says English'
+        : gradeOf(x.grade || 'raw') === 'bad' ? 'impossible grade' : gradeOf(x.grade || 'raw') !== want ? 'different grade' : seen[id] ? 'listed twice'
+        : /english|\beng\b|\ben\b/i.test(title) ? 'title says English'
         : /not sold|unsold/i.test(title) ? 'title says not sold'
-        : num && title && !new RegExp('(^|\\D)0*' + num.replace(/[^0-9a-z]/gi, '') + '(\\D|$)', 'i').test(title) ? 'title has another card number' : '';
+        : num && title && !new RegExp('(^|\\D)0*' + num.replace(/[^0-9a-z]/gi, '') + '(\\D|$)', 'i').test(title) ? 'title lacks this card number' : '';
       if (why) { dropped.push(why); return; }
       seen[id] = 1;
       if (x.ok === true) kept.push(x); else { unchecked++; pending.push(x.usd); }
@@ -280,6 +286,15 @@
     return (cards || []).map((card, i) => ({ card, i, flip: flipCheck(card, rateInfo, opts, today) }))
       .sort((a, b) => LEVEL_ORDER[a.flip.level] - LEVEL_ORDER[b.flip.level] || (a.flip.hint === 'looks cheap' ? 0 : 1) - (b.flip.hint === 'looks cheap' ? 0 : 1) || (b.flip.profit == null ? -1e9 : b.flip.profit) - (a.flip.profit == null ? -1e9 : a.flip.profit));
   }
+
+  // Which few cards are worth checking by hand first. These are hints from unverified numbers, never verdicts:
+  // a card makes the list when its tag looks under the max price on some price we have, best estimated margin first.
+  function triage(cards, rateInfo, opts, today, n) {
+    return rankFlip(cards, rateInfo, opts, today)
+      .filter(r => r.flip.level === 'yellow' && r.flip.hint === 'looks cheap' && r.flip.tagUsd > 0 && r.flip.profit > 0)
+      .sort((a, b) => b.flip.profit / b.flip.tagUsd - a.flip.profit / a.flip.tagUsd)
+      .slice(0, n || 5);
+  }
   // Highest possible cost of one scan with these limits (no retries, no fallback, one request).
   // Each tool use is one more pass over everything so far, so input grows with every result read.
   function worstCaseUsd(price, lim) {
@@ -295,6 +310,6 @@
     return { rate: Math.round(v * 100) / 100, date: String(j.date || (j.time_last_update_utc ? new Date(j.time_last_update_utc).toISOString().slice(0, 10) : '')) };
   }
 
-  const api = { findSetId, cleanNumber, findLocalId, seriesPrefix, rankMatches, usdMarket, eurTrend, money, soldLink, pcLink, jpQuery, enQuery, englishName, dealCheck, yen, caseOrder, cardLabel, filterCards, parseScan, rankScan, cleanBox, flipCheck, rankFlip, readRate, FLIP_DEFAULT, gradeOf, dayOf, ebayItem, compsCheck, rateCheck, worstCaseUsd, condClass, todayOf };
+  const api = { findSetId, cleanNumber, findLocalId, seriesPrefix, rankMatches, usdMarket, eurTrend, money, soldLink, pcLink, jpQuery, enQuery, englishName, dealCheck, yen, caseOrder, cardLabel, filterCards, parseScan, rankScan, cleanBox, flipCheck, rankFlip, readRate, FLIP_DEFAULT, gradeOf, dayOf, ebayItem, compsCheck, rateCheck, worstCaseUsd, condClass, todayOf, triage };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.JPLogic = api;
 })(this);

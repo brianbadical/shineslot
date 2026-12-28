@@ -11,6 +11,9 @@ const MODELS = {
 // Search result size is the one number the app can't force; 6,000 tokens each is a generous guess.
 const LIMITS = { searches: 3, fetches: 1, searchTok: 6000, fetchTok: 3000, baseTok: 4000, maxTokens: 8000 };
 const CAP_USD = 0.5; // Brian's most for one scan
+// Paid in-app scans stay switched off until there is a cap Claude itself enforces, or Brian approves a test budget.
+// The free route is "Paste Claude's reply": the same prompt in the Claude app on his plan, pasted back here.
+const AUTO_SCAN_ENABLED = false;
 const BUDGET_KEY = 'jp-budget';
 function worstCase(model) { return L.worstCaseUsd(MODELS[model], LIMITS); }
 function budget() { const b = Number(load(BUDGET_KEY, 0)); return b > 0 ? Math.min(b, CAP_USD) : 0; }
@@ -94,6 +97,7 @@ function saveRuns() {
 }
 
 async function autoScan() {
+  if (!AUTO_SCAN_ENABLED) { auto.err = 'Paid auto scan is switched off in this version. Use "Paste Claude\'s reply" instead: no extra cost on your Claude plan.'; return render(); }
   if (locked()) return render();
   const key = autoKey(), model = autoModel(), worst = worstCase(model);
   if (!key) { auto.err = 'Add your Claude key first (below).'; return render(); }
@@ -153,7 +157,7 @@ const SITE_RE = /^https:\/\/([a-z0-9-]+\.)*(pricecharting\.com|ebay\.com|getcoll
 function rateInfo() { return { rate: yenRate, date: rateDate }; }
 function valueText(c, f) {
   if (f.basis === 'sold') return 'Sold ' + L.money(f.value) + ' (lower middle of ' + f.comps.n + ' eBay sales you confirmed, last 90 days)';
-  if (f.basis === 'unconfirmed') return 'eBay sales ' + L.money(f.value) + ' (found by Claude, not confirmed yet)';
+  if (f.basis === 'unconfirmed') return 'Unverified hint ' + L.money(f.value) + ' (eBay sales Claude reported; not checked by anyone)';
   if (f.basis === 'yours') return 'Your estimate ' + L.money(f.value) + ' (not proof)';
   if (f.basis === 'guide') {
     const url = SITE_RE.test(c.url || '') ? c.url : '';
@@ -167,12 +171,15 @@ function autoHtml(run) {
   let h = '<div class="quick"><h3 style="margin-top:0">' + rows.length + ' card' + (rows.length === 1 ? '' : 's') + ' found: ' + n.green + ' good buy' + (n.green === 1 ? '' : 's') + ', ' + n.yellow + ' to check</h3>' +
     '<p class="hint">' + (run.partial ? '<b>This scan stopped at its limit, so some cards may be missing.</b> ' : '') + (run.unreadable ? run.unreadable + ' tag' + (run.unreadable === 1 ? '' : 's') + ' too blurry to read. ' : '') +
     'Good buy only when the exact card, its tag, a real condition, today\'s rate and 3+ eBay sales from the last 90 days that you opened and confirmed all check out, with room to spare on fees. Anything less is Check it. "Looks cheap" cards are listed first: tap one to check its sales.' +
-    (run.cost != null ? ' This scan cost about ' + L.money(run.cost) + '.' : '') + '</p>';
+    (run.cost != null ? ' This scan cost about ' + L.money(run.cost) + '.' : run.model === 'pasted' ? ' Read with the Claude app (no extra cost).' : '') + '</p>';
+  const top = L.triage(run.cards, rateInfo(), flipOpts, undefined, 5);
+  if (top.length) h += '<div class="triage"><b>Check these first (' + top.length + ')</b><p class="hint">Their tags look under your max price on numbers nobody has checked yet: Claude\'s reading and sales it found, or a price guide. Not a buy signal. Tap one, open its sales, tick what\'s real.</p>' +
+    top.map((r, k) => '<div class="tri" data-aopen="' + r.i + '">' + (k + 1) + '. ' + esc(r.card.name || '?') + ' · ' + L.yen(r.card.tag_yen) + ' · est. profit ' + L.money(r.flip.profit) + '</div>').join('') + '</div>';
   h += rows.map(r => {
     const b = FLIP_BADGE[r.flip.level], c = r.card, f = r.flip, open = auto.open === r.i;
     let row = '<div class="arow' + (open ? ' open' : '') + '" data-aopen="' + r.i + '">' + (c.crop ? '<img class="acrop" src="' + c.crop + '" alt="">' : '') +
       '<div class="info"><div class="nm">' + esc(c.name || '?') + (c.count > 1 ? ' ×' + esc(c.count) : '') + '</div>' +
-      '<div class="sub">' + esc([c.set, c.number, c.variant].filter(Boolean).join(' · ') || 'print unknown') + (c.condition ? ' · ' + esc(c.condition) : '') + (c.where ? ' · ' + esc(c.where) : '') + '</div>' +
+      '<div class="sub">' + ((c.owner || {}).card ? 'You checked: ' : 'Claude read (unverified): ') + esc([c.set, c.number, c.variant].filter(Boolean).join(' · ') || 'print unknown') + (c.condition ? ' · ' + esc(c.condition) : '') + (c.where ? ' · ' + esc(c.where) : '') + '</div>' +
       '<div class="sub">Tag ' + L.yen(c.tag_yen) + (f.tagUsd ? ' (' + L.money(f.tagUsd) + ')' : '') + ' · ' + valueText(c, f) + '</div>' +
       (f.net != null ? '<div class="sub">After fees ' + L.money(f.net) + ' · pay up to <b>' + L.yen(f.maxYen) + '</b>' + (f.profit != null ? ' · profit ' + (f.profit < 0 ? '−' : '') + L.money(Math.abs(f.profit)) : '') + (f.basis !== 'sold' ? ' (estimate)' : '') + '</div>' : '') +
       (f.why.length ? '<div class="sub warn">' + esc(f.why.join(' · ')) + '</div>' : '') + (c.note ? '<div class="sub">' + esc(c.note) + '</div>' : '') +
@@ -221,6 +228,7 @@ function listHtml() {
 }
 
 function keyHtml() {
+  if (!AUTO_SCAN_ENABLED) return ''; // key, model, limit and PIN only matter for paid scans
   const has = !!autoKey(), m = autoModel();
   if (locked()) return '<details class="quick"><summary>Claude key saved, locked</summary>' + pinForm('Type your PIN to change the key') + '</details>';
   return '<details class="quick"' + (has && pinSet() ? '' : ' open') + '><summary>' + (has ? 'Claude key saved' : 'Set up auto scan (Claude key)') + '</summary>' +
@@ -235,18 +243,43 @@ function keyHtml() {
     '<button class="big ghost" type="button" id="savekey">Save</button>' + (has ? '<button class="big ghost" type="button" id="delkey">Remove the key from this phone</button>' : '') + '</details>';
 }
 
+// Free route: copy the prompt, send it with the photo in the Claude app, paste the reply back here
+function pasteHtml() {
+  return '<details class="quick"' + (AUTO_SCAN_ENABLED ? '' : ' open') + '><summary>Read the case with the Claude app (free on your plan)</summary>' +
+    '<ol class="hint check"><li>Tap <b>Copy prompt</b>.</li><li>In the Claude app, start a chat, attach this same photo, paste the prompt, send.</li><li>When it answers, copy its whole reply and paste it below.</li></ol>' +
+    '<button class="big ghost" type="button" id="copyprompt">Copy prompt</button>' +
+    '<label for="pastebox">Claude\'s reply</label><textarea id="pastebox" rows="4" placeholder="Paste the whole reply here"></textarea>' +
+    '<button class="big" type="button" id="pasteok">Make the shortlist</button></details>';
+}
+function importReply(text) {
+  const parsed = L.parseScan(text);
+  if (!parsed) return 'That reply doesn\'t have the card list in it. Copy the whole reply, including the part in ``` marks.';
+  if (!parsed.cards.length) return 'The reply lists no cards.';
+  parsed.cards.forEach(c => { c.crop = c.box && scan.photo ? cropData(c.box, 150) : ''; });
+  auto.run = { at: new Date().toISOString(), photoId: scan.photoId, thumb: scan.photo ? photoData(480) : '', cards: parsed.cards, unreadable: parsed.unreadable, cost: null, model: 'pasted' };
+  auto.open = -1; auto.err = '';
+  autoRuns = [auto.run].concat(autoRuns).slice(0, 10); saveRuns();
+  return '';
+}
+
 function autoBlock() {
   if (auto.busy) return '<div class="quick empty"><div class="spin"></div>' + esc(auto.step) + '</div>';
   let h = '';
   if (auto.err) h += '<div class="verdict no">' + esc(auto.err) + '</div>';
   if (!navigator.onLine) h += '<div class="quick"><b>No signal: check by hand</b>' + CHECKLIST + '</div>';
-  if (scan.photo) h += locked() ? pinForm('Type your PIN to use auto scan') : '<button class="big" id="autoscan">Find every card and price it</button>';
+  if (scan.photo && AUTO_SCAN_ENABLED) h += locked() ? pinForm('Type your PIN to use auto scan') : '<button class="big" id="autoscan">Find every card and price it</button>';
+  if (scan.photo) h += pasteHtml();
   if (auto.run) h += autoHtml(auto.run);
   return h;
 }
 
 function wireAuto() {
   const a = $('#autoscan'); if (a) a.onclick = () => autoScan();
+  const cp = $('#copyprompt'); if (cp) cp.onclick = async () => {
+    try { await navigator.clipboard.writeText(AUTO_PROMPT()); toast('Prompt copied'); }
+    catch (e) { const t = $('#pastebox'); t.value = AUTO_PROMPT(); t.select(); toast('Copy the prompt from the box, then clear it'); }
+  };
+  const po = $('#pasteok'); if (po) po.onclick = () => { const err = importReply($('#pastebox').value); if (err) return toast(err); render(); const q = document.querySelector('.quick h3'); if (q) q.scrollIntoView(); };
   const sk = $('#savekey'); if (sk) sk.onclick = async () => {
     const v = $('#ckey').value.trim(), pin = $('#cpin').value.trim();
     if (pin && !/^\d{4,8}$/.test(pin)) return toast('The PIN must be 4 to 8 numbers');
@@ -306,7 +339,7 @@ function pastRunsHtml() {
   if (!autoRuns.length) return '';
   return '<h3>Past auto scans</h3>' + autoRuns.map((r, i) => {
     const look = L.rankFlip(r.cards, rateInfo(), flipOpts).filter(x => x.flip.level === 'green').length;
-    return '<div class="row" data-run="' + i + '"><img src="' + r.thumb + '" alt="" style="object-fit:cover"><div class="info"><div class="nm">' + r.cards.length + ' cards, ' + look + ' good buy' + (look === 1 ? '' : 's') + '</div>' +
-      '<div class="sub">' + esc(new Date(r.at).toLocaleString()) + ' · ' + L.money(r.cost) + '</div></div></div>';
+    return '<div class="row" data-run="' + i + '">' + (r.thumb ? '<img src="' + r.thumb + '" alt="" style="object-fit:cover">' : '') + '<div class="info"><div class="nm">' + r.cards.length + ' cards, ' + look + ' good buy' + (look === 1 ? '' : 's') + '</div>' +
+      '<div class="sub">' + esc(new Date(r.at).toLocaleString()) + ' · ' + (r.model === 'pasted' ? 'Claude app' : L.money(r.cost)) + '</div></div></div>';
   }).join('');
 }
