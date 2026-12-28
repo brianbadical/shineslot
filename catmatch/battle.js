@@ -6,27 +6,33 @@
 const catUp = k => SAVE.up[k] || 0;
 const powMul = () => (1 + S.idx * BAL.perLevel) * (1 + S.wave * BAL.perWave * .8);
 
-function catPos(i) { return { x: Math.sin(S.t * 1.7 + i * .6) * i * .9, y: 34 + i * L.step + 12 }; }
+function catPos(i) {
+  const lean = S.tip ? S.tip.a * (i + 1) * 9 : 0, hop = S.over === 'win' ? Math.max(0, Math.sin(clamp((1.6 - S.overT - .2 - i * .065) / .26, 0, 1) * Math.PI)) * 22 : 0;
+  return { x: Math.sin(S.t * 1.7 + i * .6) * i * 1.5 + lean, y: 38 + i * L.step + 12 + hop - Math.abs(lean) * .12 };
+}
 function addCat(k) {
   const T = S.tower, C = CATS[k];
   let msg;
   const mine = T.filter(c => c.k === k && c.lv < 2).sort((a, b) => b.lv - a.lv || b.xp - a.xp)[0];
-  if (T.length < TOWER_MAX && T.filter(c => c.k === k).length < 2) { T.push({ k, lv: 0, xp: 0, en: 1, cd: rnd(0, .3), bump: .3 }); msg = '+' + C.name; }
+  if (T.length < TOWER_MAX && T.filter(c => c.k === k).length < 2) { T.push({ k, lv: 0, xp: 0, en: 1, cd: rnd(0, .3), bump: .3 }); }
   else if (mine) {
     mine.xp++; mine.bump = .3;
     if (mine.xp >= LVNEED[mine.lv]) { mine.lv++; mine.xp = 0; mine.bump = .5; msg = C.name + ' grew up!'; sfx('level'); }
-    else msg = C.name + ' ' + mine.xp + '/' + LVNEED[mine.lv];
   } else if (!T.some(c => c.k === k)) {             // no room: takes the place of a doubled cat
     const spare = T.find((c, i) => T.findIndex(d => d.k === c.k) !== i) || T[0];
     Object.assign(spare, { k, lv: 0, xp: 0, bump: .4 }); msg = '+' + C.name;
-  } else { S.frenzy = Math.max(S.frenzy, 1.2); msg = 'Cheer!'; }
+  } else { S.frenzy = Math.max(S.frenzy, 1.2); }
   for (const c of T) if (c.k === k) { c.cd = Math.min(c.cd, .05); c.en = 1; }   // a match wakes every cat of that kind
-  float(L.cx, L.gy - (52 + T.length * L.step) * L.sc, msg, C.col);
+  if (msg) float(0, 0, msg, C.col);
+}
+function crownCat(k) {                       // a match of 4 sends that cat to the top with a crown: double damage for a while
+  const i = S.tower.findIndex(c => c.k === k); if (i < 0) return;
+  const c = S.tower.splice(i, 1)[0]; S.tower.push(c); c.crown = 5; c.en = 1; c.bump = .5;
 }
 function fillTuna(n) { if (S.frenzy > 0) return; S.tuna = Math.min(1, S.tuna + n * S.mod.tuna / 110); }
 function useTuna() {
   if (S.tuna < 1 || S.over) return false;
-  S.tuna = 0; S.frenzy = 6; for (const c of S.tower) { c.en = 1; c.bump = .4; }
+  S.tuna = 0; S.frenzy = 6; S.tunaT = .6; for (const c of S.tower) { c.en = 1; c.bump = .4; }
   float(L.cx, L.topH * .4, 'Tuna Time!', '#ffd84a', 1.4); sfx('can'); return true;
 }
 
@@ -46,7 +52,8 @@ function hurt(p, d, power) {
   if (p.hp <= 0) {
     S.kills++; sfx(p.P.boss ? 'fanfare' : 'kill');
     S.fx.push({ type: 'puff', x: p.x, y: 14 + (p.P.air || 0), t: 0, life: .3, big: p.P.boss });
-    if (p.P.boss) { count('boss', 1); S.shake = .5; S.boss = null; if (S.endless) S.bones += 15; } else count('pests', 1);
+    if (p.P.boss) S.fx.push({ type: 'bossdie', img: p.type, side: p.side, x: p.x, h: p.P.w, t: 0, life: .85 });
+    if (p.P.boss) { endTrick(false); count('boss', 1); S.shake = .5; S.boss = null; if (S.endless) S.bones += 15; } else count('pests', 1);
   }
 }
 const alive = () => S.pests.filter(p => p.hp > 0);
@@ -55,9 +62,9 @@ const near = r => alive().filter(p => Math.abs(p.x) < r);
 const push = (p, d) => { if (!p.P.boss) p.x = p.side * Math.min(236, Math.abs(p.x) + d); };
 const stun = (p, t) => { p.stun = Math.max(p.stun, p.P.boss ? t * .25 : t); };
 
-function fire(c, i) {
-  const C = CATS[c.k], lv = c.lv, dmg = C.dmg * LVMUL[lv] * (1 + catUp(c.k) * UP_DMG);
-  const range = C.range * (1 + lv * .08), tg = nearest(range);
+function fire(c, i, mul) {
+  const C = CATS[c.k], lv = c.lv, dmg = C.dmg * LVMUL[lv] * (1 + catUp(c.k) * UP_DMG) * (c.crown > 0 ? 2 : 1) * (mul || 1);
+  const range = mul ? 236 : C.range * (1 + lv * .08), tg = nearest(range);
   if (!tg) return false;
   const pos = catPos(i), side = tg.side;
   c.bump = .15;
@@ -127,11 +134,13 @@ function stepBattle(dt) {
     spawnPest(pick(mix), S.boss ? -S.boss.side : Math.random() < .5 ? -1 : 1);
   }
   if (boss && !S.bossCame && S.t > 12) { S.bossCame = true; bringBoss(YARDS[lv.yard].boss, 1); }
+  if (S.bossWarn) { S.bossWarn.t -= dt; if (S.bossWarn.t <= 0) { const w = S.bossWarn; S.bossWarn = null; S.boss = spawnPest(w.type, 1, w.extra); S.boss.enter = .45; S.boss.x = 330; } }
+  if (S.tip) stepTip(dt);
 
   // cats
   S.frenzy = Math.max(0, S.frenzy - dt);
   S.tower.forEach((c, i) => {
-    c.bump = Math.max(0, c.bump - dt);
+    c.bump = Math.max(0, c.bump - dt); c.crown = Math.max(0, (c.crown || 0) - dt);
     c.en = Math.max(0, c.en - dt / (BAL.drain * S.mod.drain));       // cats get sleepy until you match them again
     c.cd -= dt * S.mod.speed * (S.frenzy > 0 ? 2.5 : .3 + .7 * c.en);
     if (c.cd <= 0) c.cd = fire(c, i) ? CATS[c.k].cd : .1;
@@ -141,6 +150,7 @@ function stepBattle(dt) {
   for (const p of S.pests) {
     p.flash = Math.max(0, p.flash - dt); p.slow = Math.max(0, p.slow - dt); p.curse = Math.max(0, p.curse - dt); p.up = Math.max(0, p.up - dt);
     if (p.hp <= 0) continue;
+    if (p.enter > 0) { p.enter -= dt; p.x = 212 + 118 * Math.max(0, p.enter / .45); if (p.enter <= 0) { S.shake = .3; sfx('slam'); for (let i = 0; i < 12; i++) S.sparks.push({ x: wx(p.x) + rnd(-40, 20), y: wy(-6), vx: rnd(-140, 60), vy: rnd(-120, -20), col: '#e8dcc0', r: rnd(3, 6), t: 0, life: .5 }); } continue; }
     if (p.stun > 0) { p.stun -= dt; continue; }
     p.an += dt * 8;
     p.x -= p.side * p.sp * (p.slow > 0 ? .5 : 1) * S.mod.slow * (OPT.cozy ? .7 : 1) * dt;
@@ -153,18 +163,21 @@ function stepBattle(dt) {
 function reachBox(p) {
   S.hearts -= p.P.boss ? 2 : 1; S.shake = .3; S.hurtT = .35; sfx('hurt');
   for (const c of S.tower) c.en *= .5;
+  if (S.hearts > 0) S.tip = { from: p.side, a: 0, moves: 0, t: 0 };       // The Wobble
   if (p.P.boss) p.x = p.side * 170; else p.hp = 0;
   if (S.hearts <= 0) { S.hearts = 0; finish('lose'); }
 }
 function bringBoss(type, extra) {
-  S.boss = spawnPest(type, 1, extra);
-  float(L.cx, L.topH * .32, PESTS[type].name + '!', '#ff7b7b', 1.8); sfx('boss'); music('boss');
+  S.bossWarn = { type, extra, t: .75 };
+  float(0, 0, PESTS[type].name + '!', '#ff7b7b', 1.8); sfx('boss'); music('boss');
 }
-function bossAttack(p) {
-  const a = p.P.attack, x = wx(p.x), y = wy(50);
+function bossAttack(p) {                    // bosses take turns: throw things, then their own trick
+  p.turn = (p.turn || 0) + 1;
+  if (p.turn % 2 === 0 && !S.trick) { startTrick(p.P.trick); return; }
+  const a = p.P.attack;
   if (a === 'bark') { for (const c of S.tower) c.en *= .55; S.shake = .3; sfx('dog'); }
-  else throwJunk(a === 'bubble' ? 4 : 2, { trash: 'p_trash', crate: 'crate', bubble: 'fx_bubble' }[a], x, y);
-  float(L.cx, L.topH * .32, p.P.name + ' ' + p.P.say, '#ffb0b0', 1.5);
+  else throwJunk(a === 'bubble' ? 4 : 2, { trash: 'p_trash', crate: 'crate', bubble: 'fx_bubble' }[a], wx(p.x), wy(50));
+  float(0, 0, p.P.name + ' ' + p.P.say, '#ffb0b0', 1.5);
 }
 function stepShots(dt) {
   for (const s of S.shots) {

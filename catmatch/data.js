@@ -43,24 +43,24 @@ const PESTS = {
   bfish:    { hp: 100, sp: 44, w: 44 },
   pduck:    { hp: 210, sp: 24, w: 48 },
   strider:  { hp: 70,  sp: 52, w: 46 },
-  raccoonking: { hp: 4200, sp: 7,  w: 96,  boss: 1, name: 'Raccoon King', attack: 'trash', say: 'throws trash!' },
-  bulldog:     { hp: 4300, sp: 7, w: 96,  boss: 1, name: 'Bulldog',      attack: 'bark',  say: 'barks! Cats got scared.' },
-  ratmech:     { hp: 4200, sp: 6.5,  w: 96,  boss: 1, name: 'Rat Mech',     attack: 'trash', say: 'throws trash!' },
-  vacuum:      { hp: 4000, sp: 7, w: 100, boss: 1, name: 'The Vacuum',   attack: 'crate', say: 'coughs up crates!' },
-  cucumber:    { hp: 4200, sp: 6.5, w: 104, boss: 1, name: 'Cucumber',     attack: 'bubble', say: 'blows bubbles!' },
+  raccoonking: { hp: 4200, sp: 7,  w: 96,  boss: 1, name: 'Raccoon King', attack: 'trash', say: 'throws trash!', trick: 'loot' },
+  bulldog:     { hp: 4300, sp: 7, w: 96,  boss: 1, name: 'Bulldog',      attack: 'bark',  say: 'barks! Cats got scared.', trick: 'jaw' },
+  ratmech:     { hp: 4200, sp: 6.5,  w: 96,  boss: 1, name: 'Rat Mech',     attack: 'trash', say: 'throws trash!', trick: 'magnet' },
+  vacuum:      { hp: 4000, sp: 7, w: 100, boss: 1, name: 'The Vacuum',   attack: 'crate', say: 'coughs up crates!', trick: 'suck' },
+  cucumber:    { hp: 4200, sp: 6.5, w: 104, boss: 1, name: 'Cucumber',     attack: 'bubble', say: 'blows bubbles!', trick: 'spook' },
 };
 
 // ---------- yards ----------
 const YARDS = [
-  { name: 'Backyard',  tile: 'grass',     sky: ['#7fd0ff', '#d8f4ff'], hill: '#9bd66a', box: 'box',  boss: 'raccoonking', props: ['L_backyard_0', 'sunflower', 'gnome', 'stump', 'flowers', 'mushroom'],
+  { name: 'Backyard',  tile: 'grass',     floor: '#8cc63f', sky: ['#7fd0ff', '#d8f4ff'], hill: '#9bd66a', box: 'box',  boss: 'raccoonking', props: ['L_backyard_0', 'sunflower', 'gnome', 'stump', 'flowers', 'mushroom'],
     mix: [['mouse', 'ants'], ['mouse', 'ants', 'roach'], ['roach', 'mouse', 'snail'], ['roach', 'snail', 'squirrel']] },
-  { name: 'Garden',    tile: 'g_garden',  sky: ['#ffd39b', '#fff3d6'], hill: '#7fb24a', box: 'box3', boss: 'bulldog',     props: ['L_garden_0', 'fern', 'wateringcan', 'sunflower', 'flowers', 'mushroom'],
+  { name: 'Garden',    tile: 'g_garden',  floor: '#8bbf3f', sky: ['#ffd39b', '#fff3d6'], hill: '#7fb24a', box: 'box3', boss: 'bulldog',     props: ['L_garden_0', 'fern', 'wateringcan', 'sunflower', 'flowers', 'mushroom'],
     mix: [['snail', 'ants', 'mouse'], ['moth', 'mole', 'ants'], ['crow', 'mole', 'squirrel'], ['crow', 'squirrel', 'mole', 'rat']] },
-  { name: 'Kitchen',   tile: 'g_kitchen', sky: ['#ffe9b8', '#fff8e4'], hill: '#e6c98f', box: 'box2', boss: 'ratmech',     props: ['L_kitchen_0', 'cookiejar', 'milk', 'plates', 'apple', 'cheese'],
+  { name: 'Kitchen',   tile: 'g_kitchen', floor: '#e9e6c8', sky: ['#ffe9b8', '#fff8e4'], hill: '#e6c98f', box: 'box2', boss: 'ratmech',     props: ['L_kitchen_0', 'cookiejar', 'milk', 'plates', 'apple', 'cheese'],
     mix: [['roach', 'ants', 'mouse'], ['fly', 'roach', 'mouse'], ['rat', 'roach', 'fly'], ['rat', 'fly', 'squirrel']] },
-  { name: 'Pantry',    tile: 'g_pantry',  sky: ['#c99767', '#e9c79c'], hill: '#a9744a', box: 'box4', boss: 'vacuum',      props: ['L_pantry_0', 'L_pantry_1', 'flour', 'tincan', 'herb', 'cheese'],
+  { name: 'Pantry',    tile: 'g_pantry',  floor: '#c98a45', sky: ['#c99767', '#e9c79c'], hill: '#a9744a', box: 'box4', boss: 'vacuum',      props: ['L_pantry_0', 'L_pantry_1', 'flour', 'tincan', 'herb', 'cheese'],
     mix: [['mouse', 'moth', 'roach'], ['rat', 'moth', 'mouse'], ['rat', 'crow', 'moth'], ['rat', 'crow', 'snail']] },
-  { name: 'Bath Time', tile: 'g_bath',    sky: ['#a8e4f0', '#e8fbff'], hill: '#8fd0e0', box: 'box5', boss: 'cucumber',    props: ['L_bath_0', 'L_bath_1', 'duck', 'soap', 'shampoo', 'towel'],
+  { name: 'Bath Time', tile: 'g_bath',    floor: '#a9d6ee', sky: ['#a8e4f0', '#e8fbff'], hill: '#8fd0e0', box: 'box5', boss: 'cucumber',    props: ['L_bath_0', 'L_bath_1', 'duck', 'soap', 'shampoo', 'towel'],
     mix: [['strider', 'fly', 'ants'], ['strider', 'bfish', 'fly'], ['pduck', 'bfish', 'strider'], ['pduck', 'bfish', 'crow', 'rat']] },
 ];
 
@@ -85,7 +85,7 @@ const LEVELS = [
   { goal: { pests: 22 }, tip: 'Match 4 to make a Yarn Ball. Tap it to pop it.', gift: 'yarn' },
   { goal: { crates: 6 }, crates: 6, tip: 'Match next to a crate to break it.' },
   { goal: { pests: 25, cats: 36 }, shape: 'round', tip: 'Match an L or T shape to make Catnip. It calls the Stampede.', gift: 'nip' },
-  { goal: { pests: 28, crates: 10 }, crates: 10, tag: 'hard' },
+  { goal: { pests: 28, crates: 10 }, crates: 10, tag: 'hard', tip: 'Tower Relay: match 3 different cats in a row and they attack together.' },
   { goal: { pests: 25 }, shape: 'ears', tip: 'Swap two power pieces together for a giant combo.', gift: 'combo' },
   { goal: { crates: 14, cats: 42 }, crates: 14, tag: 'hard' },
   { goal: { boss: 1 }, tip: 'Match 5 in a row for a Golden Paw. Save one for the boss!', gift: 'paw' },
@@ -97,7 +97,7 @@ const LEVELS = [
   { goal: { puddles: 18 }, puddles: 18, shape: 'diamond', tag: 'hard' },
   { goal: { pests: 34 }, shape: 'round' },
   { goal: { puddles: 14, crates: 10 }, puddles: 14, crates: 10, tag: 'hard' },
-  { goal: { boss: 1 }, tip: 'The Bulldog barks and scares your cats. Match a cat again to wake it up.' },
+  { goal: { boss: 1 }, tip: 'The Bulldog bites a whole row. Match next to either end to make him let go.' },
   // Kitchen: drop the fish
   { goal: { fish: 2 }, tip: 'Clear the tiles under a fish to drop it to the bottom.' },
   { goal: { fish: 5, pests: 34 } },

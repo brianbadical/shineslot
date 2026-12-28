@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#274060">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div id="wrap">
@@ -15,10 +15,9 @@
   <button id="pausebtn" aria-label="Pause" hidden><i></i><i></i></button>
 
   <div class="ov on" id="start">
-    <img class="logo" data-s="logo" alt="Cat Tower">
-    <h1 class="big">Match</h1>
+    <img class="logo" id="logo" data-s="logo" alt="Cat Tower Match">
+    <h1 class="big" id="sub">Match</h1>
     <button class="btn" id="play" disabled>Loading</button>
-    <small>Test build. No ads, no lives, nothing to buy.</small>
   </div>
 
   <div class="ov page" id="home">
@@ -66,11 +65,13 @@
     <button class="btn" id="setdone">Done</button>
   </div></div>
 </div>
-<script src="sprites.js"></script>
-<script src="sounds.js"></script>
-<script src="data.js"></script>
-<script src="board.js"></script>
-<script src="battle.js"></script>
-<script src="game.js"></script>
+<script src="sprites.js?v=3"></script>
+<script src="art.js?v=3"></script>
+<script src="sounds.js?v=3"></script>
+<script src="data.js?v=3"></script>
+<script src="board.js?v=3"></script>
+<script src="battle.js?v=3"></script>
+<script src="tricks.js?v=3"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>
