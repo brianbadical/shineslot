@@ -11,7 +11,7 @@ let yenRate = load(RATE_KEY, 150), rateDate = load('jp-yen-date', ''), rateSrc =
 function jpRefs(it) { return (it.refs || []).filter(r => r && !/English/.test(r.label)); }
 
 function scanHtml() {
-  let h = '<div class="quick rate"><label for="rate">Yen for $1</label><input id="rate" inputmode="decimal" value="' + esc(yenRate) + '"><button class="mini" type="button" id="fx">Get today\'s rate</button><span class="hint">' + (L.rateCheck(rateInfo()).fresh ? 'Rate ' + (rateSrc ? 'from ' + esc(rateSrc) : '') + ', dated ' + esc(rateDate) + '.' : '<b>Rate not checked in the last 3 days, so nothing shows as a Good buy.</b> Get it or type today\'s rate.') + '</span></div>';
+  let h = '<div class="quick rate"><label for="rate">Yen for $1</label><input id="rate" inputmode="decimal" value="' + esc(yenRate) + '"><button class="mini" type="button" id="fx">Get today\'s rate</button><span class="hint">' + (L.rateCheck(rateInfo()).fresh ? 'Rate ' + (rateSrc === 'typed by you' ? 'typed by you' : rateSrc ? 'from ' + esc(rateSrc) : 'source not recorded') + ', dated ' + esc(rateDate) + '.' : '<b>Rate not checked in the last 3 days, so nothing shows as a Good buy.</b> Get it or type today\'s rate.') + '</span></div>';
   if (scan.item) h += dealHtml(scan.item);
   else if (scan.crop) h += detailsHtml();
   else if (scan.photo) h += autoBlock() + '<p class="hint">Or <b>drag a box</b> around one card and its price tag.</p><div class="shot"><canvas id="cv"></canvas></div>' +
