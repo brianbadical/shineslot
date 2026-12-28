@@ -304,10 +304,19 @@
     return inTok / 1e6 * price.inUsd + lim.maxTokens / 1e6 * price.outUsd + lim.searches * 0.01;
   }
   // Yen rate from a free rate site's reply (frankfurter.dev or open.er-api.com). null if not there.
-  function readRate(j) {
+  // A provider's reply -> {rate, date, source}, or null when the rate or its date can't be trusted:
+  // no date, a malformed date, or a date after today (today = the later of the phone's date and the UTC date,
+  // since providers date in UTC). Null makes the app try the next provider; it never stamps today on an undated rate.
+  function readRate(j, source, today) {
     const v = j && j.rates && Number(j.rates.JPY);
-    if (!(v > 1)) return null;
-    return { rate: Math.round(v * 100) / 100, date: String(j.date || (j.time_last_update_utc ? new Date(j.time_last_update_utc).toISOString().slice(0, 10) : '')) };
+    if (!(v > 1 && v < 1000)) return null;
+    let date = '';
+    if (typeof j.date === 'string') date = j.date;
+    else if (j.time_last_update_utc) { const t = new Date(j.time_last_update_utc); if (!isNaN(t)) date = t.toISOString().slice(0, 10); }
+    const t = dayOf(date), now = new Date(Number(today) || Date.now());
+    const latest = Math.max(todayOf(today), Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    if (!isFinite(t) || t > latest) return null;
+    return { rate: Math.round(v * 100) / 100, date, source: source || '' };
   }
 
   const api = { findSetId, cleanNumber, findLocalId, seriesPrefix, rankMatches, usdMarket, eurTrend, money, soldLink, pcLink, jpQuery, enQuery, englishName, dealCheck, yen, caseOrder, cardLabel, filterCards, parseScan, rankScan, cleanBox, flipCheck, rankFlip, readRate, FLIP_DEFAULT, gradeOf, dayOf, ebayItem, compsCheck, rateCheck, worstCaseUsd, condClass, todayOf, triage };

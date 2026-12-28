@@ -62,10 +62,14 @@ Each scan shows what it cost. The drag-a-box tool still works without a key.
   limit settings are hidden while it is off.
 - **Free route: "Read the case with the Claude app".** Tap Copy prompt, send it with the same photo in the Claude app (no extra
   cost on the plan), copy the whole reply, paste it in the box, tap Make the shortlist. Close-ups come from the photo on the phone.
-- No-cost end-to-end test: `node --test test/jp.e2e.mjs` (sample 6-card case photo + mock reply through the paste box; every
-  request off the machine is blocked).
+- No-cost end-to-end test: `node --test test/jp.e2e.mjs` at phone width (390 px): rate fallback with an undated first provider,
+  sample 6-card case photo + mock reply through the paste box, check-first list, proof-gated green, reload keeps scans and
+  the shopping list, offline reload from the cache, no key box, every request off the machine blocked or mocked.
+  `JP_SHOTS=<folder>` saves screenshots.
 - When paid scans are on again: auto scan is **off** until you set "Most one scan may cost", which can't be over $0.50. One request, no retries, no
   fallback model, 3 searches, 1 page fetch. Highest cost is about $0.32 on Sonnet; Opus can go over $0.50, so it is blocked.
   That figure assumes search results of at most 6,000 tokens each; for a cap Claude enforces, set a spend limit on the key.
-- "Get today's rate" uses frankfurter.dev (free, no key), then open.er-api.com. A typed rate counts as today's.
+- "Get today's rate" uses frankfurter.dev (free, no key), then open.er-api.com. A reply with no date, a malformed date or a
+  date after today is refused and the next provider is tried; the app never stamps today on an undated rate. The rate line
+  names its source and date ("from open.er-api.com, dated 2026-12-28", or "typed by you"). A typed rate counts as today's.
 - No signal: a check-by-hand list shows. Past scans and the shopping list still open.

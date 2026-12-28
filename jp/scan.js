@@ -4,20 +4,20 @@
 const CASE_KEY = 'jp-case', RATE_KEY = 'jp-yen';
 const scan = { photo: null, box: null, crop: null, thumb: null, yen: '', poke: '', cands: null, enCands: null, item: null };
 let caseList = load(CASE_KEY, []);
-let yenRate = load(RATE_KEY, 150), rateDate = load('jp-yen-date', '');
+let yenRate = load(RATE_KEY, 150), rateDate = load('jp-yen-date', ''), rateSrc = load('jp-yen-src', '');
 
 // Only a Japanese card's own price counts for the verdict. English prices can be 5x higher
 // (Dark Typhlosion: about $41 Japanese vs $211 English), so they are shown as info only.
 function jpRefs(it) { return (it.refs || []).filter(r => r && !/English/.test(r.label)); }
 
 function scanHtml() {
-  let h = '<div class="quick rate"><label for="rate">Yen for $1</label><input id="rate" inputmode="decimal" value="' + esc(yenRate) + '"><button class="mini" type="button" id="fx">Get today\'s rate</button><span class="hint">' + (L.rateCheck(rateInfo()).fresh ? 'Rate from ' + esc(rateDate) + '.' : '<b>Rate not checked in the last 3 days, so nothing shows as a Good buy.</b> Get it or type today\'s rate.') + '</span></div>';
+  let h = '<div class="quick rate"><label for="rate">Yen for $1</label><input id="rate" inputmode="decimal" value="' + esc(yenRate) + '"><button class="mini" type="button" id="fx">Get today\'s rate</button><span class="hint">' + (L.rateCheck(rateInfo()).fresh ? 'Rate ' + (rateSrc ? 'from ' + esc(rateSrc) : '') + ', dated ' + esc(rateDate) + '.' : '<b>Rate not checked in the last 3 days, so nothing shows as a Good buy.</b> Get it or type today\'s rate.') + '</span></div>';
   if (scan.item) h += dealHtml(scan.item);
   else if (scan.crop) h += detailsHtml();
   else if (scan.photo) h += autoBlock() + '<p class="hint">Or <b>drag a box</b> around one card and its price tag.</p><div class="shot"><canvas id="cv"></canvas></div>' +
     '<button class="big ghost" id="newphoto">Use a different photo</button>';
   else h += '<label class="big photo">Take or choose a photo<input id="file" type="file" accept="image/*" hidden></label>' +
-    '<p class="hint">Get close enough that the ¥ price tags are sharp. One shelf at a time works best.</p>' + (auto.run || auto.err ? autoBlock() : '');
+    '<p class="hint">Get close enough that the ¥ price tags are sharp. One shelf at a time works best.</p>' + (auto.run || auto.err || !navigator.onLine ? autoBlock() : '');
   h += flipHtml() + listHtml() + keyHtml() + caseHtml() + pastRunsHtml();
   return h;
 }
@@ -154,13 +154,13 @@ function wireScan() {
   wireAuto();
   const rate = $('#rate'); rate.onchange = () => {
     const v = Number(rate.value); if (!(v > 1)) return toast('Type how many yen make $1, like 150');
-    const d = new Date(); yenRate = v; store(RATE_KEY, v); rateDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); store('jp-yen-date', rateDate);
+    const d = new Date(); yenRate = v; store(RATE_KEY, v); rateDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); store('jp-yen-date', rateDate); rateSrc = 'typed by you'; store('jp-yen-src', rateSrc);
     caseList.forEach(it => it.deal = L.dealCheck(it.yen, yenRate, jpRefs(it))); store(CASE_KEY, caseList); render();
   };
   const fx = $('#fx'); if (fx) fx.onclick = async () => {
     fx.textContent = 'Getting…';
-    for (const u of ['https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY', 'https://open.er-api.com/v6/latest/USD']) {
-      try { const got = L.readRate(await (await fetch(u)).json()); if (got) { yenRate = got.rate; rateDate = got.date || new Date().toISOString().slice(0, 10); store(RATE_KEY, yenRate); store('jp-yen-date', rateDate); caseList.forEach(it => it.deal = L.dealCheck(it.yen, yenRate, jpRefs(it))); store(CASE_KEY, caseList); toast('¥' + yenRate + ' for $1'); return render(); } } catch (e) { }
+    for (const [src, u] of [['frankfurter.dev', 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY'], ['open.er-api.com', 'https://open.er-api.com/v6/latest/USD']]) {
+      try { const got = L.readRate(await (await fetch(u)).json(), src); if (got) { yenRate = got.rate; rateDate = got.date; rateSrc = got.source; store(RATE_KEY, yenRate); store('jp-yen-date', rateDate); store('jp-yen-src', rateSrc); caseList.forEach(it => it.deal = L.dealCheck(it.yen, yenRate, jpRefs(it))); store(CASE_KEY, caseList); toast('¥' + yenRate + ' for $1 from ' + rateSrc + ', ' + rateDate); return render(); } } catch (e) { }
     }
     fx.textContent = 'Get today\'s rate'; toast(navigator.onLine ? 'Could not get the rate. Type it instead.' : 'No signal. Type the rate instead.');
   };

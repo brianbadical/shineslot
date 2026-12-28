@@ -191,7 +191,7 @@ test('boxes and rates are cleaned', () => {
   assert.deepEqual(L.cleanBox([0.1, 0.2, 0.3, 0.4]), [0.1, 0.2, 0.3, 0.4]);
   assert.equal(L.cleanBox([100, 200, 50, 50]), null);
   assert.equal(L.cleanBox(null), null);
-  assert.deepEqual(L.readRate({ base: 'USD', date: '2026-12-24', rates: { JPY: 156.123 } }), { rate: 156.12, date: '2026-12-24' });
+  assert.deepEqual(L.readRate({ base: 'USD', date: '2026-12-24', rates: { JPY: 156.123 } }, 'frankfurter.dev', TODAY), { rate: 156.12, date: '2026-12-24', source: 'frankfurter.dev' });
   assert.equal(L.readRate({ rates: {} }), null);
 });
 
@@ -250,4 +250,21 @@ test('triage lists a few cards worth checking, never as verdicts', () => {
   const t = L.triage(cards, RATE, OPTS, TODAY, 5).map(r => r.card.name);
   assert.deepEqual(t, ['A', 'C']);
   assert.ok(L.triage(cards, RATE, OPTS, TODAY, 5).every(r => r.flip.level === 'yellow'));
+});
+
+test('Dot review 4: a rate without a trustworthy date is refused, never stamped today', () => {
+  // Shapes the two free providers send (no keys needed)
+  const frank = { amount: 1, base: 'USD', date: '2026-12-26', rates: { JPY: 162.57 } };
+  const er = { result: 'success', time_last_update_utc: 'Sat, 27 Dec 2026 00:02:31 +0000', base_code: 'USD', rates: { JPY: 161.920312 } };
+  assert.deepEqual(L.readRate(frank, 'frankfurter.dev', TODAY), { rate: 162.57, date: '2026-12-26', source: 'frankfurter.dev' });
+  assert.deepEqual(L.readRate(er, 'open.er-api.com', TODAY), { rate: 161.92, date: '2026-12-27', source: 'open.er-api.com' });
+  for (const bad of [
+    { rates: { JPY: 155 } },                                   // no date (Dot's case)
+    { date: '', rates: { JPY: 155 } }, { date: '2026-13-01', rates: { JPY: 155 } }, { date: '27/12/2026', rates: { JPY: 155 } },
+    { date: '2026-12-29', rates: { JPY: 155 } },               // after today
+    { time_last_update_utc: 'not a date', rates: { JPY: 155 } },
+    { date: '2026-12-26', rates: { JPY: 0.0067 } },            // upside down
+  ]) assert.equal(L.readRate(bad, 'x', TODAY), null, JSON.stringify(bad));
+  // A refused reply leaves the old rate stale: no Good buy on it.
+  assert.equal(L.rateCheck({ rate: 155, date: '' }, TODAY).fresh, false);
 });
