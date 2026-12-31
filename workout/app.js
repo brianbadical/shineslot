@@ -88,10 +88,25 @@ function drawToday(m) {
   m.querySelectorAll('[data-start]').forEach(b => b.onclick = () => {
     const day = S.plan.days.find(d => d.id === b.dataset.start);
     if (!day.ex.length) return toast('This day has no exercises. Add some in Plan.');
-    S.current = WL.startWorkout(S.plan, day, S.history); save(); draw(); keepAwake();
+    S.current = WL.startWorkout(S.plan, day, S.history); save(); draw(); keepAwake(); say(`Let's go. ${nextUp()}`);
   });
 }
 
+// Plate Picker: per-side plates for the next set's weight (2026-12-31).
+function plateLine(e) {
+  const s = e.sets.find(x => !x.done) || e.sets[e.sets.length - 1];
+  const r = WL.plates(s && s.w, S.unit);
+  if (!r) return '';
+  if (r.under) return `<p class="tip">Lighter than the bar (${WL.BAR[S.unit]} ${esc(S.unit)}).</p>`;
+  return `<p class="tip plates">Each side: <b>${r.side.length ? r.side.join(' + ') : 'just the bar'}</b>${r.left ? ` <span class="dim">(${r.left} ${esc(S.unit)} can't be made)</span>` : ''}</p>`;
+}
+// Voice coach (2026-12-31): says what's next when rest ends. Off unless turned on in Plan > Settings.
+function say(text) { try { if (!S.voice || !('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1; speechSynthesis.speak(u); } catch {} }
+function nextUp() {
+  const w = S.current; if (!w) return '';
+  for (const e of w.ex) { const j = e.sets.findIndex(x => !x.done); if (j >= 0) { const s = e.sets[j]; return `Next: ${e.name}, set ${j + 1} of ${e.sets.length}, ${s.r} ${e.unit === 'sec' ? 'seconds' : 'reps'}${e.weight && s.w ? ` at ${s.w} ${S.unit === 'kg' ? 'kilos' : 'pounds'}` : ''}.`; } }
+  return 'That was the last set. Tap finish.';
+}
 function drawWorkout(m) {
   const w = S.current;
   const doneSets = w.ex.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
@@ -103,6 +118,7 @@ function drawWorkout(m) {
       <div class="card ex">
         <div class="exhead"><h3>${esc(e.name)}</h3><span class="dim">${e.sets.length} × ${e.target} ${unitWord(e)}</span></div>
         <p class="tip">${esc(e.tip || '')}</p>
+        ${e.weight && WL.isBarbell(e.name) ? plateLine(e) : ''}
         <div class="sets">
           <div class="sh"><span>Set</span>${e.weight ? `<span>${esc(S.unit)}</span>` : ''}<span>${unitWord(e)}</span><span></span></div>
           ${e.sets.map((s, j) => `
@@ -165,7 +181,7 @@ function drawRest() {
   const el = $('#rest'); el.classList.add('on');
   $('#restT').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   $('#restBar').style.width = `${100 - Math.min(100, (left / rest.total) * 100)}%`;
-  if (left === 0) { beep(); stopRest(); toast('Rest over. Next set!'); }
+  if (left === 0) { beep(); stopRest(); toast('Rest over. Next set!'); say('Rest over. ' + nextUp()); }
 }
 $('#restPlus').onclick = () => { if (rest) { rest.until += 30000; rest.total += 30; drawRest(); } };
 $('#restSkip').onclick = stopRest;
@@ -214,6 +230,8 @@ function drawPlan(m) {
     <button class="ghost big" id="addDay">+ Add a day</button>
     <h3>Settings</h3>
     <div class="seg2"><button data-unit="lb" class="${S.unit === 'lb' ? 'on' : ''}">Pounds (lb)</button><button data-unit="kg" class="${S.unit === 'kg' ? 'on' : ''}">Kilos (kg)</button></div>
+    <p class="hint" style="margin-top:10px">Voice coach: says what's next out loud when rest ends.</p>
+    <div class="seg2"><button data-voice="1" class="${S.voice ? 'on' : ''}">Voice on</button><button data-voice="0" class="${S.voice ? '' : 'on'}">Voice off</button></div>
     <h3>Backup</h3>
     <p class="hint">Workouts live only on this phone. Save a backup file now and then.</p>
     <button class="ghost big" id="exp">Save a backup file</button>
@@ -226,6 +244,7 @@ function drawPlan(m) {
   m.querySelectorAll('[data-delday]').forEach(b => b.onclick = () => { if (!confirmTap(b, 'Tap again to remove the day')) return; S.plan.days.splice(+b.dataset.delday, 1); save(); draw(); });
   $('#addDay').onclick = () => { S.plan.days.push({ id: WL.uid(), name: `Day ${String.fromCharCode(65 + S.plan.days.length)}`, ex: [] }); save(); draw(); };
   m.querySelectorAll('[data-unit]').forEach(b => b.onclick = () => { S.unit = b.dataset.unit; save(); draw(); });
+  m.querySelectorAll('[data-voice]').forEach(b => b.onclick = () => { S.voice = b.dataset.voice === '1'; save(); draw(); if (S.voice) { S.voice = true; say('Voice coach is on.'); } });
   $('#exp').onclick = () => {
     const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `workouts-${new Date().toISOString().slice(0, 10)}.json`; a.click();

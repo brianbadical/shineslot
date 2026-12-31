@@ -164,6 +164,20 @@
     return { id: 'quick', name, ex };
   }
 
-  const api = { GEAR, MOVES, quickDay, STARTERS, planFrom, nextDay, startWorkout, lastFor, suggest, summary, stats, weekStart, best, uid };
+
+  // ---------- Plate Picker (2026-12-31): which plates go on each side of the bar ----------
+  const BARBELL = /\b(squat|bench press|deadlift|barbell|overhead press|front squat|hip thrust)\b/i;
+  const isBarbell = name => BARBELL.test(name) && !/dumbbell|goblet|kettlebell|band|bodyweight|machine|split/i.test(name);
+  const PLATES = { lb: [45, 35, 25, 10, 5, 2.5], kg: [25, 20, 15, 10, 5, 2.5, 1.25] };
+  const BAR = { lb: 45, kg: 20 };
+  function plates(total, unit = 'lb', bar = BAR[unit], have = PLATES[unit]) {
+    const t = Number(total); if (!(t > 0)) return null;
+    if (t < bar) return { side: [], left: 0, under: true };
+    let side = (t - bar) / 2; const out = [];
+    for (const p of have) while (side >= p - 1e-9) { out.push(p); side = Math.round((side - p) * 1000) / 1000; }
+    return { side: out, left: Math.round(side * 2 * 100) / 100, under: false };
+  }
+
+  const api = { plates, isBarbell, PLATES, BAR, GEAR, MOVES, quickDay, STARTERS, planFrom, nextDay, startWorkout, lastFor, suggest, summary, stats, weekStart, best, uid };
   if (typeof module !== 'undefined') module.exports = api; else root.WL = api;
 })(this);
