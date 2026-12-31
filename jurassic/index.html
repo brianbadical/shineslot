@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jurassic Snack Attack playtest</title>
+<meta name="claude:search" content="A small playable test of a fossil puzzle game. Slide buried dinosaur bones through dirt until each skeleton is whole, then watch a caveman tribe hunt the revived dinosaur and fill a meat meter. Cartoon caveman scene above a dirt puzzle board, like a sliding picture puzzle or Tetrisphere-style casual puzzler.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1c120b;--panel:#2b1b10;--ink:#f6ead3;--soft:#c9b391;--meat:#e0533a;--fat:#ffd9b8;--leaf:#6fbf4a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+main{max-width:520px;margin:0 auto;padding:8px 10px 14px;display:flex;flex-direction:column;gap:8px;min-height:100%}
+header{display:flex;align-items:center;gap:8px}
+h1{font:400 26px/1.05 'Lilita One',Nunito,sans-serif;margin:0;flex:1;letter-spacing:.5px;color:#ffcf6b;text-shadow:0 2px 0 #7a3b12}
+h1 small{display:block;font:700 12px Nunito,sans-serif;color:var(--soft);letter-spacing:0;text-shadow:none}
+button{font:800 15px Nunito,sans-serif;color:#2b1b10;background:#ffcf6b;border:0;border-radius:12px;min-height:44px;padding:0 14px;box-shadow:0 3px 0 #a8661d;cursor:pointer}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #a8661d}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ghost{background:#3d2817;color:var(--ink);box-shadow:0 3px 0 #120a05}
+#scene{width:100%;height:150px;display:block;border-radius:14px;background:#3a2140}
+.play{display:flex;gap:8px;align-items:stretch}
+.boardwrap{flex:1;position:relative;display:flex;justify-content:center}
+#board{display:block;border-radius:14px;background:#24160c;touch-action:none}
+.meter{width:46px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tube{flex:1;width:30px;border-radius:15px;background:#120a05;border:3px solid #5a3a1e;position:relative;overflow:hidden}
+.fill{position:absolute;left:0;right:0;bottom:0;height:0;background:repeating-linear-gradient(-20deg,var(--meat) 0 10px,#c9402a 10px 16px,var(--fat) 16px 19px);transition:height .6s cubic-bezier(.3,1.4,.6,1)}
+.meter b{font:400 13px 'Lilita One',sans-serif;color:#ffcf6b;writing-mode:vertical-rl;transform:rotate(180deg)}
+.meter span{font:800 13px Nunito}
+.bar{display:flex;gap:8px;align-items:center}
+.targets{flex:1;display:flex;gap:6px;flex-wrap:wrap}
+.tg{display:flex;align-items:center;gap:6px;background:var(--panel);border-radius:10px;padding:4px 8px 4px 4px;font:800 13px Nunito}
+.tg canvas{width:54px;height:30px;display:block}
+.tg.done{opacity:.45}
+.moves{font:400 20px 'Lilita One',sans-serif;color:#ffcf6b;text-align:center;line-height:1}
+.moves small{display:block;font:700 11px Nunito;color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin:0}
+.over{position:fixed;inset:0;display:none;place-items:center;background:#0009;z-index:5;padding:16px}
+.over.on{display:grid}
+.card{background:var(--panel);border:3px solid #5a3a1e;border-radius:18px;padding:18px;max-width:340px;width:100%;text-align:center;display:grid;gap:12px}
+.card h2{font:400 30px/1.05 'Lilita One',sans-serif;margin:0;color:#ffcf6b}
+.card p{margin:0}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px;text-align:left}
+label.opt{display:flex;gap:10px;align-items:center;background:#3d2817;border-radius:12px;padding:10px 12px;min-height:44px;font-weight:800}
+label.opt input{width:20px;height:20px;accent-color:#ffcf6b}
+label.opt small{display:block;font-weight:600;color:var(--soft)}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Jurassic Snack Attack<small>Playtest v1 · placeholder art</small></h1>
+    <button class="ghost" id="setBtn" aria-label="Settings">Settings</button>
+  </header>
+  <canvas id="scene" aria-label="Caveman family waiting by an unlit fire"></canvas>
+  <div class="play">
+    <div class="boardwrap"><canvas id="board" aria-label="Dirt board with buried fossil pieces"></canvas></div>
+    <div class="meter" aria-label="Meat-er meter">
+      <b>Meat-er</b>
+      <div class="tube"><div class="fill" id="fill"></div></div>
+      <span id="meatTxt">0/10</span>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="targets" id="targets"></div>
+    <div class="moves" id="moves">0<small>moves left</small></div>
+  </div>
+  <p class="note" id="note"></p>
+</main>
+
+<div class="over" id="setOver" role="dialog" aria-label="Settings">
+  <div class="card">
+    <h2>How bones move</h2>
+    <fieldset>
+      <label class="opt"><input type="radio" name="mode" value="slide" id="mSlide"> <span>Slide into holes<small>Push a piece into an open space next to it</small></span></label>
+      <label class="opt"><input type="radio" name="mode" value="rows" id="mRows"> <span>Shift rows and columns<small>Swipe a whole row or column one step; it wraps around</small></span></label>
+    </fieldset>
+    <div class="row"><button id="newDig">New dig</button><button class="ghost" id="closeSet">Close</button></div>
+    <p class="note">The two ways are a test. Brian picks which one feels right.</p>
+  </div>
+</div>
+
+<div class="over" id="endOver" role="dialog" aria-live="polite">
+  <div class="card">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <div class="row"><button id="again">Next dig</button><button class="ghost" id="retry">Retry this dig</button></div>
+  </div>
+</div>
+
+<script src="logic.js?v=1"></script>
+<script src="art.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
