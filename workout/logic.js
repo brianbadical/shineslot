@@ -135,6 +135,49 @@
     return top;
   }
 
-  const api = { STARTERS, planFrom, nextDay, startWorkout, lastFor, suggest, summary, stats, weekStart, best, uid };
+
+  // ---------- Quick workout: "what can I do with what I have?" (2026-12-31, App Idea Lab) ----------
+  const GEAR = { none: 'Nothing (body weight)', db: 'Dumbbells', kb: 'Kettlebell', band: 'Resistance bands', bar: 'Pull-up bar', bench: 'Bench', barbell: 'Barbell + rack', cable: 'Cable or machines' };
+  // Each move: what it needs (all of them), its group, and a default dose. Heavier gear first within a group = preferred.
+  const M = (name, needs, group, reps, weight = true, unit = 'reps', rest = 75) => ({ name, needs, group, reps, weight, unit, rest });
+  const MOVES = [
+    M('Squat', ['barbell'], 'legs', 8, true, 'reps', 120), M('Leg press', ['cable'], 'legs', 10), M('Goblet squat', ['db'], 'legs', 10), M('Kettlebell goblet squat', ['kb'], 'legs', 10), M('Band squat', ['band'], 'legs', 15, false), M('Bodyweight squats', ['none'], 'legs', 15, false, 'reps', 60), M('Split squat (each leg)', ['none'], 'legs', 10, false, 'reps', 60),
+    M('Deadlift', ['barbell'], 'hinge', 5, true, 'reps', 120), M('Romanian deadlift', ['db'], 'hinge', 10), M('Kettlebell swing', ['kb'], 'hinge', 15), M('Band pull-through', ['band'], 'hinge', 15, false), M('Glute bridge', ['none'], 'hinge', 15, false, 'reps', 60), M('Leg curl', ['cable'], 'hinge', 12),
+    M('Bench press', ['barbell', 'bench'], 'push', 8, true, 'reps', 120), M('Dumbbell bench press', ['db', 'bench'], 'push', 10), M('Floor press', ['db'], 'push', 10), M('Chest press machine', ['cable'], 'push', 10), M('Band chest press', ['band'], 'push', 15, false), M('Push-ups', ['none'], 'push', 10, false, 'reps', 60),
+    M('Overhead press', ['barbell'], 'push2', 8), M('Dumbbell shoulder press', ['db'], 'push2', 10), M('Kettlebell press (each side)', ['kb'], 'push2', 8), M('Band overhead press', ['band'], 'push2', 12, false), M('Pike push-ups', ['none'], 'push2', 8, false, 'reps', 60),
+    M('Pull-ups (or negatives)', ['bar'], 'pull', 6, false, 'reps', 90), M('Barbell row', ['barbell'], 'pull', 8), M('Lat pulldown', ['cable'], 'pull', 10), M('One-arm row (each side)', ['db'], 'pull', 10), M('Kettlebell row (each side)', ['kb'], 'pull', 10), M('Band row', ['band'], 'pull', 15, false), M('Superman', ['none'], 'pull', 12, false, 'reps', 60),
+    M('Hanging knee raise', ['bar'], 'core', 10, false, 'reps', 60), M('Plank', ['none'], 'core', 30, false, 'sec', 60), M('Dead bug', ['none'], 'core', 10, false, 'reps', 45), M('Mountain climbers', ['none'], 'core', 30, false, 'sec', 45),
+  ];
+  const ORDER = { full: ['legs', 'push', 'pull', 'hinge', 'push2', 'core'], upper: ['push', 'pull', 'push2', 'pull', 'core', 'push'], lower: ['legs', 'hinge', 'legs', 'core', 'hinge', 'core'] };
+  // gear: list of GEAR keys ('none' is always there). minutes 20/30/45. focus full/upper/lower. shift = "swap" count, picks the next option.
+  function quickDay(gear, minutes = 30, focus = 'full', shift = 0) {
+    const have = new Set(['none', ...(gear || [])]);
+    const count = minutes <= 20 ? 4 : minutes <= 30 ? 5 : 6, sets = minutes <= 20 ? 2 : 3;
+    const used = new Set(), ex = [];
+    for (const g of (ORDER[focus] || ORDER.full).slice(0, count)) {
+      const opts = MOVES.filter(m => m.group === g && m.needs.every(n => have.has(n)) && !used.has(m.name));
+      if (!opts.length) continue;
+      const m = opts[shift % opts.length];
+      used.add(m.name); ex.push(E(m.name, sets, m.reps, m.weight, m.unit, m.rest));
+    }
+    const name = `Quick ${minutes} min: ${{ full: 'full body', upper: 'upper body', lower: 'legs' }[focus] || 'full body'}`;
+    return { id: 'quick', name, ex };
+  }
+
+
+  // ---------- Plate Picker (2026-12-31): which plates go on each side of the bar ----------
+  const BARBELL = /\b(squat|bench press|deadlift|barbell|overhead press|front squat|hip thrust)\b/i;
+  const isBarbell = name => BARBELL.test(name) && !/dumbbell|goblet|kettlebell|band|bodyweight|machine|split/i.test(name);
+  const PLATES = { lb: [45, 35, 25, 10, 5, 2.5], kg: [25, 20, 15, 10, 5, 2.5, 1.25] };
+  const BAR = { lb: 45, kg: 20 };
+  function plates(total, unit = 'lb', bar = BAR[unit], have = PLATES[unit]) {
+    const t = Number(total); if (!(t > 0)) return null;
+    if (t < bar) return { side: [], left: 0, under: true };
+    let side = (t - bar) / 2; const out = [];
+    for (const p of have) while (side >= p - 1e-9) { out.push(p); side = Math.round((side - p) * 1000) / 1000; }
+    return { side: out, left: Math.round(side * 2 * 100) / 100, under: false };
+  }
+
+  const api = { plates, isBarbell, PLATES, BAR, GEAR, MOVES, quickDay, STARTERS, planFrom, nextDay, startWorkout, lastFor, suggest, summary, stats, weekStart, best, uid };
   if (typeof module !== 'undefined') module.exports = api; else root.WL = api;
 })(this);

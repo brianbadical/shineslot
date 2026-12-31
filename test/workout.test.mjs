@@ -61,3 +61,27 @@ test('home dumbbell plan climbs reps at the same weight', () => {
   const top = WL.suggest(e, WL.lastFor('Goblet squat', [done('Goblet squat', '25', [15, 15, 15])]));
   assert.equal(top.r, 15); assert.match(top.tip, /heavier|slower/);
 });
+
+test('quick workout uses only the gear you have', async () => {
+  const { createRequire } = await import('node:module');
+  const W = createRequire(import.meta.url)('../workout/logic.js');
+  const bw = W.quickDay([], 30, 'full');
+  assert.equal(bw.ex.length, 5);
+  for (const e of bw.ex) assert.ok(W.MOVES.find(m => m.name === e.name).needs.every(n => n === 'none'), e.name);
+  const gym = W.quickDay(['barbell', 'bench', 'bar'], 45, 'full');
+  assert.equal(gym.ex.length, 6); assert.equal(gym.ex[0].name, 'Squat'); assert.equal(new Set(gym.ex.map(e => e.name)).size, 6);
+  const short = W.quickDay(['db'], 20, 'upper');
+  assert.equal(short.ex.length, 4); assert.ok(short.ex.every(e => e.sets === 2));
+  assert.notEqual(W.quickDay(['db', 'kb', 'band'], 30, 'lower', 1).ex[0].name, W.quickDay(['db', 'kb', 'band'], 30, 'lower', 0).ex[0].name);
+});
+
+test('plate picker loads each side from big plates down', async () => {
+  const { createRequire } = await import('node:module');
+  const W = createRequire(import.meta.url)('../workout/logic.js');
+  assert.deepEqual(W.plates(135, 'lb').side, [45]);
+  assert.deepEqual(W.plates(185, 'lb').side, [45, 25]);
+  assert.deepEqual(W.plates(140, 'lb').side, [45, 2.5]);
+  assert.deepEqual(W.plates(100, 'kg').side, [25, 15]);
+  assert.equal(W.plates(137, 'lb').left, 2); assert.ok(W.plates(30, 'lb').under); assert.equal(W.plates('', 'lb'), null);
+  assert.ok(W.isBarbell('Bench press') && W.isBarbell('Squat') && !W.isBarbell('Goblet squat') && !W.isBarbell('Dumbbell bench press'));
+});
