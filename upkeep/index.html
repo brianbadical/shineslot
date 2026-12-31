@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>House Upkeep</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#13181a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Upkeep">
+<style>
+:root{--bg:#13181a;--card:#1d2427;--line:#2f393d;--text:#eef3f4;--dim:#9fb0b5;--acc:#5ad1a1;--bad:#f87171;--soon:#fbbf24}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:20px}
+main{padding:14px 16px 60px;max-width:600px;margin:0 auto}.dim{color:var(--dim);font-size:14px}.center{text-align:center}.bad{color:var(--bad)}
+.tots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.tots div{background:var(--card);border-radius:12px;padding:10px}.tots b{display:block;font-size:26px}.tots span{color:var(--dim);font-size:13px}
+.task{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;background:var(--card);border-radius:12px;padding:12px;margin-bottom:8px;border-left:5px solid var(--line);cursor:pointer}
+.task.late{border-left-color:var(--bad)}.task.soon{border-left-color:var(--soon)}.task.ok{border-left-color:var(--acc)}
+.nm small{display:block;color:var(--dim);font-size:13px}.w{font-size:14px;font-weight:700;text-align:right}.late .w{color:var(--bad)}.soon .w{color:var(--soon)}
+.tick{width:44px;height:44px;border-radius:50%;border:2px solid var(--acc);background:none;color:var(--acc);font-size:20px;font-weight:800;cursor:pointer}
+.more{grid-column:1/-1}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+input{width:100%;font:inherit;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0e1213;color:var(--text);margin-top:4px}
+label{display:block;font-weight:600;margin:8px 0}
+.big{display:block;width:100%;font:inherit;font-weight:800;padding:13px;border-radius:12px;border:0;background:var(--acc);color:#06201a;margin-top:10px;cursor:pointer}.big.ghost{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.link{background:none;border:0;color:var(--dim);font:inherit;text-decoration:underline;margin-top:8px;cursor:pointer}.card{background:var(--card);border-radius:12px;padding:12px;margin-top:10px}
+</style></head><body>
+<header><h1>🏠 House Upkeep</h1></header>
+<main id="main"></main>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body></html>
