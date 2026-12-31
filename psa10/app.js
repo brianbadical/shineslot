@@ -114,6 +114,7 @@ function rowHtml(c) {
     h += '<div class="more">' + (v.url ? '<p class="hint">Price from <a target="_blank" rel="noopener" href="' + esc(v.url) + '">' + esc(v.source || 'this page') + '</a>' + (v.at ? ', checked ' + esc(String(v.at).slice(0, 10)) : '') + '</p>' : '') +
       (f === 'check' ? '<p class="hint">' + (v.sure === false ? 'Not sure it found the exact card or version.' : 'Only ' + v.comps + ' recent sale' + (v.comps === 1 ? '' : 's') + ', so the price could be off.') + ' Check it with the links below.</p>' : '') +
       '<div class="links">' + L.links(c).map(l => '<a target="_blank" rel="noopener" href="' + esc(l.href) + '">' + esc(l.label) + '</a>').join('') + '</div>' +
+      (v.psa10 != null && raw != null ? '<a class="big ghost" style="font-size:15px;padding:10px" href="../grade/?name=' + encodeURIComponent(c.name) + '&raw=' + raw + '&v10=' + v.psa10 + '">Worth grading? Check in Grade or Not</a>' : '') +
       '<label for="mine-' + c.id + '">Your PSA 10 value</label><div class="mine"><input id="mine-' + c.id + '" inputmode="decimal" placeholder="$" value="' + (v.by === 'you' ? v.psa10 : '') + '"><button data-mine="' + c.id + '">Save</button></div>' +
       (c.v ? '<button class="big ghost" data-clear="' + c.id + '" style="font-size:15px;padding:10px">Clear this price</button>' : '') + '</div>';
   }
