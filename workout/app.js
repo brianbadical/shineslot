@@ -52,6 +52,8 @@ function confirmTap(el, msg) {
 function drawToday(m) {
   const st = WL.stats(S.history);
   const next = WL.nextDay(S.plan, S.history);
+  const Q = S.quick = S.quick || { gear: [], min: 30, focus: 'full', shift: 0 };
+  const quick = WL.quickDay(Q.gear, Q.min, Q.focus, Q.shift || 0);
   m.innerHTML = `
     <div class="totals">
       <div class="tot"><b>${st.thisWeek}</b><span>workouts this week</span></div>
@@ -63,7 +65,26 @@ function drawToday(m) {
       <ul class="plain">${next.ex.map(e => `<li>${esc(e.name)} <span class="dim">${e.sets} × ${e.reps} ${unitWord(e)}</span></li>`).join('')}</ul>
       <button class="big" data-start="${next.id}">Start ${esc(next.name)}</button>
     </div>
-    ${S.plan.days.length > 1 ? `<p class="hint">Or do a different day:</p><div class="days">${S.plan.days.filter(d => d.id !== next.id).map(d => `<button class="ghost" data-start="${d.id}">${esc(d.name)}</button>`).join('')}</div>` : ''}`;
+    ${S.plan.days.length > 1 ? `<p class="hint">Or do a different day:</p><div class="days">${S.plan.days.filter(d => d.id !== next.id).map(d => `<button class="ghost" data-start="${d.id}">${esc(d.name)}</button>`).join('')}</div>` : ''}
+    <div class="card">
+      <h3 style="margin:0 0 6px">Quick workout</h3>
+      <p class="dim" style="margin:0 0 8px">What can I do with what I have? Tick your gear.</p>
+      <div class="days">${Object.entries(WL.GEAR).filter(([k]) => k !== 'none').map(([k, l]) => `<button class="ghost${Q.gear.includes(k) ? ' on' : ''}" data-gear="${k}">${Q.gear.includes(k) ? '✓ ' : ''}${esc(l)}</button>`).join('')}</div>
+      <div class="seg2" style="margin-top:8px;grid-template-columns:repeat(3,1fr)">${[20, 30, 45].map(n => `<button data-min="${n}" class="${Q.min === n ? 'on' : ''}">${n} min</button>`).join('')}</div>
+      <div class="seg2" style="margin-top:6px;grid-template-columns:repeat(3,1fr)">${[['full', 'Full body'], ['upper', 'Upper'], ['lower', 'Legs']].map(([k, l]) => `<button data-focus="${k}" class="${Q.focus === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <ul class="plain">${quick.ex.map(e => `<li>${esc(e.name)} <span class="dim">${e.sets} × ${e.reps} ${unitWord(e)}</span></li>`).join('')}</ul>
+      <div class="days"><button class="ghost" data-qswap>Swap moves</button></div>
+      <button class="big" data-qstart>Start quick workout</button>
+    </div>`;
+  const qsave = () => { S.quick = Q; save(); drawToday(m); };
+  m.querySelectorAll('[data-gear]').forEach(b => b.onclick = () => { const k = b.dataset.gear; Q.gear = Q.gear.includes(k) ? Q.gear.filter(x => x !== k) : [...Q.gear, k]; Q.shift = 0; qsave(); });
+  m.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { Q.min = +b.dataset.min; qsave(); });
+  m.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { Q.focus = b.dataset.focus; Q.shift = 0; qsave(); });
+  m.querySelector('[data-qswap]').onclick = () => { Q.shift = (Q.shift || 0) + 1; qsave(); };
+  m.querySelector('[data-qstart]').onclick = () => {
+    if (!quick.ex.length) return toast('Pick some gear first');
+    S.current = WL.startWorkout({ id: 'quick' }, quick, S.history); save(); draw(); keepAwake();
+  };
   m.querySelectorAll('[data-start]').forEach(b => b.onclick = () => {
     const day = S.plan.days.find(d => d.id === b.dataset.start);
     if (!day.ex.length) return toast('This day has no exercises. Add some in Plan.');
